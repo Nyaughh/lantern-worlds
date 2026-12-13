@@ -15,11 +15,15 @@ export function handMaterial(w: World, joints: T.Matrix4[]) {
       extend: { value: 0 },
       side: { value: 1 },
       press: { value: 0 },
+      plane: { value: new T.Vector4() },
+      coin: { value: new T.Vector2() },
+      swing: { value: 0 },
     },
     vertexColors: true,
     vertexShader: `
     uniform mat4 joints[16];
-    uniform float press,reach,extend;
+    uniform float press,reach,extend,swing,side;
+    uniform vec4 plane;
     attribute vec3 weight,surface;
     varying vec3 worldPoint,worldNormal,rest,ink,detail;
     void main(){
@@ -34,10 +38,23 @@ export function handMaterial(w: World, joints: T.Matrix4[]) {
       p.yz=r*p.yz;
       n.yz=r*n.yz;
       float fall=smoothstep(.0,.24,-position.y);
-      p.x-=(.039*reach+.065*press+.061*extend)*fall;
+      p.x-=(.039*reach+.052*press+.061*extend)*fall;
       p.z+=.055*extend*fall;
+      // The wrists move faster than the elbows. Keep the latter out to
+      // the sides during each clap even as the fingers swing inward.
+      p.x+=.072*swing*fall;
       worldPoint=(modelMatrix*vec4(p,1.)).xyz;
       worldNormal=mat3(modelMatrix)*n;
+      if(press>.0){
+        // Both palms compress against the same plane. A rounded 1.5 mm
+        // shoulder keeps finger pads soft at the boundary of the contact.
+        vec3 axis=plane.xyz*side;
+        float d=dot(worldPoint,axis)-plane.w*side;
+        float knee=max(.0,1.-abs(d)/.0015);
+        float compression=max(0.,-d)+knee*knee*.000375;
+        worldPoint+=axis*(compression+.00002)*press;
+        worldNormal=mix(worldNormal,-axis,press*.72*(1.-smoothstep(-.0015,.0015,d)));
+      }
       rest=position*1000.;
       ink=color;
       detail=surface;
@@ -47,6 +64,8 @@ export function handMaterial(w: World, joints: T.Matrix4[]) {
       lightGLSL +
       `
     uniform float holding,press,grip,torchPower,side;
+    uniform vec2 coin;
+    uniform vec4 plane;
     varying vec3 worldPoint,worldNormal,rest,ink,detail;
     float hash(vec3 a){
       a=fract(a*.1031);a+=dot(a,a.zyx+31.32);return fract((a.x+a.z)*a.y);
@@ -146,9 +165,10 @@ export function handMaterial(w: World, joints: T.Matrix4[]) {
         base+=vec3(.18,.09,.024)*pow(max(.0,n.y),2.);
       }
       // Soft contact shade at the coin, under the rope and between palms.
-      float shadow=length(vec2(y-58.,z+2.));
+      float shadow=length(p.yz-coin);
       ao*=1.-holding*.67*(1.-smoothstep(11.,20.,shadow))*smoothstep(.0,14.,x);
-      ao*=1.-.41*press*smoothstep(2.,21.,x)*smoothstep(.0,54.,y);
+      float contact=abs(dot(worldPoint,plane.xyz)-plane.w);
+      ao*=1.-.57*press*(1.-smoothstep(.0001,.013,contact));
       ao*=1.-.43*grip*smoothstep(2.,22.,x);
       vec3 ambient=irradiance(worldPoint,n)*.79+vec3(.19,.19,.20)*(.84+.3*n.y);
       vec3 light=ambient+vec3(1.11,.87,.65)*strength+vec3(.53,.31,.19)*rim;

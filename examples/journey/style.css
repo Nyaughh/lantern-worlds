@@ -374,93 +374,11 @@ body:not(.play) #tips {
   text-transform: uppercase;
   letter-spacing: 0.09em;
 }
-.action-seal {
-  display: none;
-}
-[data-region='pass'] #action {
-  width: max-content;
-  min-height: 54px;
-  gap: 11px;
-  bottom: max(5dvh, env(safe-area-inset-bottom));
-  padding: 6px 21px;
-  font: 500 clamp(17.5px, 2.12vh, 23.5px)/1.1 var(--caps);
-  letter-spacing: 0.072em;
-  white-space: nowrap;
-  text-shadow: 0 2px 5px #160a04;
-  transition:
-    opacity 180ms ease-out,
-    translate 240ms cubic-bezier(0.2, 0.75, 0.22, 1);
-}
-[data-region='pass'] #action::before {
-  inset: -9% -18%;
-  background: linear-gradient(90deg, #130f0ab8, #0c0906e8 24% 76%, #180d07ad);
-}
-[data-region='pass'] .action-seal {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 2.12em;
-  height: 2.12em;
-  transition: transform 140ms ease;
-}
-.action-seal svg,
-#action-key {
-  grid-area: 1 / 1;
-}
-.action-seal svg {
-  width: 100%;
-  height: 100%;
-  color: #c13b21;
-  stroke: none;
-  mask: var(--fibres) center / 220px auto;
-  transition: color 150ms;
-}
-#action-key {
-  position: relative;
-  min-width: 0;
-  padding: 0;
-  background: none;
-  border: 0;
-  font: 500 1.04em/1 var(--caps);
-  text-shadow: 0 1px 2px #68170388;
-}
-.touch #action-key {
-  font-size: 0.76em;
-}
-.touch[data-region='pass'] #action {
+.touch #action {
   min-height: 58px;
 }
-@media (max-width: 600px) {
-  .touch[data-region='pass'] #action {
-    bottom: max(14dvh, calc(5dvh + 68px));
-  }
-}
-#action:is(:hover, :focus-visible) .action-seal svg {
-  color: #e24220;
-}
-#action:is(:hover, :focus-visible) .action-seal {
-  transform: scale(1.06);
-}
-#action:active .action-seal,
-.offering #action .action-seal {
-  transform: scale(0.89);
-}
-/* The native hidden state takes effect immediately for input. Browsers
-   supporting discrete transitions can finish fading the ink on the way out. */
-.play[data-region='pass'] #action[hidden] {
-  opacity: 0;
-  translate: 0 3px;
+#action[hidden] {
   pointer-events: none;
-  transition:
-    opacity 120ms ease,
-    translate 120ms ease,
-    display 120ms allow-discrete;
-}
-@starting-style {
-  [data-region='pass'] #action:not([hidden]) {
-    opacity: 0;
-    translate: 0 6px;
-  }
 }
 dialog {
   background: none;

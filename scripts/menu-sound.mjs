@@ -4,6 +4,7 @@
 import { strict as assert } from 'node:assert'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
+import { gamePage } from './game-page.mjs'
 
 const offline = process.argv.includes('--offline')
 const url = offline
@@ -13,7 +14,7 @@ const browser = await chromium.launch({
   channel: 'chrome',
   args: ['--enable-gpu', '--ignore-gpu-blocklist', '--force-high-performance-gpu'],
 })
-const page = await browser.newPage({
+const page = await gamePage(browser, {
   viewport: { width: 960, height: 600 },
   reducedMotion: 'no-preference',
 })

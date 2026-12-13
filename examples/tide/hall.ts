@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { Batch, seeded, type World, lightGLSL } from '@nyaughh/lantern'
-import { atlas, structure, type Finish } from './layout.js'
+import { atlas, basinProxy, structure, type Finish } from './layout.js'
+import { access, channel, entryX, landingY, poolRails, railOffset, rim } from './pool.js'
 import { type Finishes } from './material.js'
 type V = [number, number, number]
 const pi = Math.PI
@@ -10,6 +11,29 @@ function room(w: World, f: Finishes) {
   const batches = new Map<Finish, Batch>()
   for (const [id, part] of structure.entries()) {
     const { center, size, solid, kind, min, max, color } = part
+    const batch = batches.get(kind) ?? new Batch()
+    batches.set(kind, batch)
+    if (part === basinProxy) {
+      const basin = channel(),
+        p = basin.attributes.position
+      const top = atlas.faces.find((face) => face.box === id && face.face === 2)!
+      const uv = new Float32Array(p.count * 2)
+      for (let i = 0; i < p.count; i++) {
+        uv[i * 2] = (top.x + top.width * (0.5 + p.getZ(i) / size[2])) / atlas.width
+        uv[i * 2 + 1] = (top.y + top.height * (0.5 + p.getX(i) / size[0])) / atlas.height
+      }
+      basin.setAttribute('aBake', new T.BufferAttribute(uv, 2))
+      batch.add(basin, color, [0, 0, 0])
+      for (const [s, z] of access) {
+        batch.add(
+          new T.BoxGeometry(),
+          0x8fb9ac,
+          [s * (entryX + rim.x) * 0.5, (landingY - 0.29) * 0.5, z],
+          [rim.x - entryX, 0.29 + landingY, railOffset * 2],
+        )
+      }
+      continue
+    }
     const cube = new T.BoxGeometry()
     const a = new Float32Array(24 * 2),
       p = cube.attributes.position
@@ -24,9 +48,7 @@ function room(w: World, f: Finishes) {
       }
     }
     cube.setAttribute('aBake', new T.BufferAttribute(a, 2))
-    const batch = batches.get(kind) ?? new Batch()
     batch.add(cube, color, center, size)
-    batches.set(kind, batch)
     if (solid) w.player.box(min, max)
   }
   for (const [kind, batch] of batches) w.scene.add(batch.mesh(f.material(kind)))
@@ -245,21 +267,38 @@ export function addHall(w: World, f: Finishes) {
     ),
   )
   rubber.add(new T.TubeGeometry(sag, 80, 0.021, 6), black, [0, 0, 0])
-  // Folded service ladders and round brushed-steel handrails.
-  for (const [s, z] of [
-    [-1, 5.95],
-    [1, -5.95],
-    [1, 4.2],
-  ]) {
-    for (const side of [-0.31, 0.31]) {
+  // Sloping stainless grips on both sides of the three recessed entry steps.
+  poolRails(w.player)
+  for (const [s, z] of access) {
+    for (const side of [-railOffset, railOffset]) {
       const zz = z + side
-      post([s * 4.72, 0, zz], [s * 4.72, 0.58, zz], 0.037)
-      post([s * 3.92, -0.29, zz], [s * 3.92, 0.58, zz], 0.037)
-      metal.add(new T.TorusGeometry(0.4, 0.037, 10, 24, pi), steel, [s * 4.32, 0.58, zz])
-      post([s * 4.72, 0.004, zz], [s * 4.72, 0.033, zz], 0.095)
+      const grip = new T.CatmullRomCurve3(
+        [
+          [4.68, 0],
+          [4.68, 0.75],
+          [4.65, 0.86],
+          [4.54, 0.91],
+          [4.33, 0.91],
+          [4.13, 0.86],
+          [3.56, 0.58],
+          [3.45, 0.49],
+          [3.43, 0.34],
+          [3.43, -0.48],
+        ].map(([x, y]) => new T.Vector3(x * s, y, zz)),
+      )
+      metal.add(new T.TubeGeometry(grip, 32, 0.036, 10), 0xb9c1bc, [0, 0, 0])
+      for (const [x, y] of [
+        [4.68, 0],
+        [3.43, -0.48],
+      ]) {
+        post([s * x, y, zz], [s * x, y + 0.026, zz], 0.098, ash)
+        post([s * x, y + 0.026, zz], [s * x, y + 0.08, zz], 0.062)
+        for (const offset of [-0.075, 0.075])
+          post([s * x, y + 0.02, zz + offset], [s * x, y + 0.034, zz + offset], 0.012)
+      }
+      post([s * 4.68, 0.61, zz], [s * 4.68, 0.68, zz], 0.039, 0xd2a345)
     }
-    for (const y of [-0.18, 0.053]) bar(metal, ash, s * 3.92, y, z, 0.16, 0.056, 0.598)
-    w.player.box([s * 4.32 - 0.44, -0.3, z - 0.35], [s * 4.32 + 0.44, 0.91, z + 0.35])
+    for (const x of [3.88, 3.98, 4.08]) bar(rubber, black, s * x, landingY + 0.003, z, 0.028, 0.006, 1.26)
   }
   // Observation gallery with shadowed slatted vents, a main circulation fan and pipe drops.
   for (const z of [-10, -2, 6]) {
@@ -431,7 +470,7 @@ export function addHall(w: World, f: Finishes) {
   }
   mark('04', 0, [-2.99, 1.93, -11.806], 2.98, 0, '#153c3c')
   mark('TIDAL BASIN', 1, [0.71, 2.19, -11.803], 3.21, 0, '#1f3a39')
-  mark('LOW WATER   /   30 CM', 2, [0.72, 1.68, -11.802], 3.15, 0, '#223438')
+  mark('LOW WATER   /   1.20 M', 2, [0.72, 1.68, -11.802], 3.15, 0, '#223438')
   mark('PUMP GALLERY', 3, [-7.796, 3.33, 6], 2.25, pi / 2, '#d8d4b4', '#17342f')
   mark('SAMPLE ROOM', 4, [0.1, 2.512, 11.814], 2.86, pi, '#ece4c9', '#203939')
   mark('SEA DECK   →', 5, [2.5, 1.01, -11.789], 1.9, 0)

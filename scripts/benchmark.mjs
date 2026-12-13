@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util'
 import { chromium } from 'playwright'
+import { gamePage } from './game-page.mjs'
 
 // Start the dev server first. Example:
 // node scripts/benchmark.mjs --quality=auto --seconds=30 --min-fps=50
@@ -30,7 +31,7 @@ async function benchmark() {
   if (discrete) args.push('--force-high-performance-gpu')
   browser = await chromium.launch({ channel: 'chrome', headless: true, args })
   const viewport = { width: 1920, height: 1080 }
-  const page = await browser.newPage({ viewport, deviceScaleFactor: 1 })
+  const page = await gamePage(browser, { viewport, deviceScaleFactor: 1 })
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text())

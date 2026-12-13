@@ -410,6 +410,22 @@ function sculpt() {
   return geometry
 }
 
+interface Pose {
+  cup: number
+  spread: number
+  grip?: number
+  reach?: number
+  extend?: number
+  press?: number
+  holding?: number
+  pinch?: number
+  swing?: number
+  recoil?: number
+  freeTip?: number
+  plane?: T.Vector4
+  coin?: T.Vector3
+}
+
 export function createHands(w: World) {
   const geometry = sculpt()
   function make(right: boolean) {
@@ -435,36 +451,62 @@ export function createHands(w: World) {
     }
     // Curl the proximal, middle and distal phalanges separately. As the
     // grip closes the little finger leads, followed by the other digits.
-    function pose(
-      cup: number,
-      grip: number,
-      spread: number,
-      press: number,
-      holding: number,
+    function pose({
+      cup,
+      spread,
+      grip = 0,
       reach = 0,
       extend = 0,
-    ) {
+      press = 0,
+      holding = 0,
+      pinch = 0,
+      swing = 0,
+      recoil = 0,
+      freeTip = 0,
+      plane,
+      coin,
+    }: Pose) {
       for (let i = 0; i < 4; i++) {
         const { curve, splay } = digits[i],
           k = 1 + i * 3
         const close = smooth(grip, 0.04 * (3 - i), 1 - i * 0.04)
-        const bend = cup * (0.75 + i * 0.22)
-        joint(k, identity, curve[0], bend * 13 + close * (28 + i * 2) - press * 1.5, splay * 57 * spread)
-        joint(k + 1, bones[k], curve[1], bend * 19 + close * (52 + 3 * i), 0)
-        joint(k + 2, bones[k + 1], curve[2], bend * 8 + close * (30 + i * 2), 0)
+        // Middle and index straighten first. The little finger stays cupped
+        // longer when the edge of the coin leaves the hand.
+        const bend = cup * (0.75 + i * 0.22) + (i === 3 ? 0.23 * holding : 0)
+        const spring = recoil * (1 + i * 0.17)
+        joint(
+          k,
+          identity,
+          curve[0],
+          bend * 13 + close * (28 + i * 2) + press * (0.12 + 0.49 * i) - spring * 1.4,
+          splay * 57 * spread,
+        )
+        joint(k + 1, bones[k], curve[1], bend * 19 + close * (52 + 3 * i) + spring * 4.5, 0)
+        // The right hand sits lower during the two strikes. The protruding
+        // fingertips of the left hand can extend beyond its knuckles.
+        joint(
+          k + 2,
+          bones[k + 1],
+          curve[2],
+          bend * 8 + close * (30 + i * 2) + spring * 2.8 - 7 * freeTip,
+          0,
+        )
       }
       const thumb = digits[4].curve
       joint(
         13,
         identity,
         thumb[0],
-        12 * cup + grip * 31,
-        spread * 10 - press * 14 - grip * 38,
-        grip * 36 - 12 * spread,
+        12 * cup + grip * 31 + pinch * 29 - 4.5 * press,
+        spread * 10 - press * 13 - grip * 38 - pinch * 25,
+        grip * 36 - 12 * spread + pinch * 8,
       )
-      joint(14, bones[13], thumb[1], cup * 9 + grip * 11, -4 - grip * 17)
-      joint(15, bones[14], thumb[2], -8 + cup * 15 + grip * 16, -6 + grip * 9)
+      joint(14, bones[13], thumb[1], cup * 9 + grip * 11 - pinch * 21, -4 - grip * 17 - pinch * 23)
+      joint(15, bones[14], thumb[2], -8 + cup * 15 + grip * 16 - pinch * 42, -6 + grip * 9 - pinch * 24)
       const u = material.uniforms
+      if (coin) u.coin.value.set(coin.y * 1000, coin.z * 1000)
+      if (plane) u.plane.value.copy(plane)
+      u.swing.value = swing
       u.extend.value = extend
       u.reach.value = reach
       u.holding.value = holding

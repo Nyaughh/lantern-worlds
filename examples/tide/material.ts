@@ -189,6 +189,13 @@ const fragmentShader =
       color=mix(vec3(.18,.21,.19),color,k);
       float lane=abs(fract((P.x+1.025)/2.05)-.5);
       color*=1.-.71*step(lane,.041);
+      // A pale tile course runs along the leading edge of every submerged step.
+      float ledge=min(3.55-abs(P.x),6.8-abs(P.z));
+      float line=abs(mod(ledge+.242,.4)-.2);
+      float width=max(.002,fwidth(ledge));
+      float lip=(1.-smoothstep(.028-width,.028+width,line))*step(-.12,ledge)*step(ledge,1.66);
+      color=mix(color,vec3(.54,.59,.45)*(.75+.25*k),lip*max(n.y,0.));
+      color*=mix(vec3(.55,.81,.86),vec3(1.),smoothstep(-1.25,-.24,P.y));
       rough=.45;
       strength=.12;
       float phase=seconds*.92;

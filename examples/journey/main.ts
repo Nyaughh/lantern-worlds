@@ -21,7 +21,6 @@ const input = (id: string) => find<HTMLInputElement>(id)
 const title = find('title'),
   enter = button('enter'),
   action = button('action'),
-  actionLabel = find('action-label'),
   tip = find('tips')
 const viewport = find('viewport'),
   menu = find<HTMLDialogElement>('menu'),
@@ -128,7 +127,6 @@ function identity() {
   const region = current(),
     meta = regions[region]
   body.dataset.region = region
-  find('action-key').textContent = region === 'pass' ? (touch ? 'Tap' : 'E') : ''
   document.title = meta.name
   find('title').querySelector('.map-name')!.textContent = meta.name
   find('mirror-row').hidden = region === 'pass'
@@ -160,7 +158,7 @@ function useScope(value: boolean) {
     w.controls.enabled = false
     w.camera.fov = 14
     w.camera.updateProjectionMatrix()
-    actionLabel.textContent = touch ? 'Tap to step back' : 'E   ·   Step back'
+    action.textContent = touch ? 'Tap to step back' : 'E   ·   Step back'
     action.hidden = false
   } else {
     w.controls.enabled = playing
@@ -202,9 +200,7 @@ function install(game: Scene, region: Region) {
   w.onFocus = (target) => {
     if (scope || !playing || w.controls.frozen) return
     action.hidden = !target
-    if (target)
-      actionLabel.textContent =
-        region === 'pass' ? target.label : (touch ? 'Tap' : 'E') + '   ·   ' + target.label
+    if (target) action.textContent = (touch ? 'Tap' : 'E') + '   ·   ' + target.label
   }
   w.onPause = () => pause()
   const intervals: number[] = []

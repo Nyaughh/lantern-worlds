@@ -1,11 +1,12 @@
 // Rebuild the deterministic cedar cutout with the original canvas brushes.
 // Run node scripts/cedars.mjs from the project root. No server or network needed.
 import { chromium } from 'playwright'
+import { gamePage } from './game-page.mjs'
 import { writeFile } from 'node:fs/promises'
 
 const browser = await chromium.launch({ channel: 'chrome' })
 try {
-  const page = await browser.newPage()
+  const page = await gamePage(browser)
   const png = await page.evaluate(() => {
     function seeded(seed) {
       return () => {

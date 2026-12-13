@@ -1,14 +1,10 @@
 import type { BakeBox, Grid, Vec3 } from '@nyaughh/lantern/bake'
 import { charts } from '@nyaughh/lantern'
+import { isBasin } from './pool.js'
+export { bed, isBasin, poolY } from './pool.js'
 
 export const sun: Vec3 = [1, 0.296, -0.65]
 export const grid: Grid = { min: [-14.8, 0.09, -12], max: [8.5, 7.3, 17.9], size: [37, 11, 47] }
-export const poolY = -0.048
-export const isBasin = (x: number, z: number) => Math.abs(x) < 4.15 && Math.abs(z) < 8.35
-export function bed(x: number, z: number) {
-  if (!isBasin(x, z)) return 0
-  return Math.abs(z) > 7.4 ? -0.146 : -0.29
-}
 export function foot(x: number, z: number) {
   if (isBasin(x, z)) return 'water' as const
   if (z < -12.1 || (z > 12 && x < 8)) return 'wood' as const
@@ -84,6 +80,7 @@ for (const s of [-1, 1]) {
   part('tile', teal, 0, -0.218, s * 7.875, 8.3, 0.144, 0.95, false)
 }
 part('tile', 0x65999a, 0, -0.44, 0, 8.3, 0.3, 16.7, false)
+export const basinProxy = parts[parts.length - 1]
 // North elevations and two exterior exits.
 for (const s of [-1, 1]) {
   part('wall', pale, s * 7.59, 3.75, -12, 0.98, 7.5, 0.36)

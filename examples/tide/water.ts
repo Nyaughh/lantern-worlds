@@ -50,7 +50,12 @@ export function waterfront(w: World, mirror: Planar, f: Finishes, detail: T.Text
   const pulses = Array.from({ length: 6 }, () => new T.Vector4(0, 0, -100, 0))
   let next = 0
   function splash(x: number, z: number, force: number) {
-    pulses[next].set(x, z, w.time.value, force)
+    pulses[next].set(
+      T.MathUtils.clamp(x, -4.08, 4.08),
+      T.MathUtils.clamp(z, -8.28, 8.28),
+      w.time.value,
+      force,
+    )
     next = (next + 1) % pulses.length
   }
   const water = new T.Mesh(
@@ -92,15 +97,17 @@ export function waterfront(w: World, mirror: Planar, f: Finishes, detail: T.Text
         float fresnel=.074+.9*pow(1.-nv,3.6);
         vec3 ref=reflection(P,r*.56,vec3(.23,.37,.4));
         float vis=visibility(P,vec3(0.,1.,0.));
-        vec3 sea=vec3(.016,.073,.074)*(.43+.81*vis);
+        float deep=smoothstep(.15,2.15,min(4.15-abs(P.x),7.4-abs(P.z)));
+        vec3 sea=mix(vec3(.023,.089,.086),vec3(.008,.052,.065),deep)*(.43+.81*vis);
         vec3 c=mix(sea,ref,fresnel);
         float glint=pow(max(dot(reflect(-v,norm),sun),0.),480.);
         c+=vis*sunlight*glint*2.+vec3(foam);
-        gl_FragColor=vec4(c,.72+fresnel*.27);
+        gl_FragColor=vec4(c,mix(mix(.43,.75,deep),.99,fresnel));
       }`,
     }),
   )
   water.position.y = poolY
+  water.name = 'Tidal basin'
   water.renderOrder = 2
   w.scene.add(water)
   mirror.exclude.add(water)
@@ -162,6 +169,7 @@ export function waterfront(w: World, mirror: Planar, f: Finishes, detail: T.Text
     }),
   )
   splashPoints.frustumCulled = false
+  splashPoints.renderOrder = 3
   mirror.exclude.add(splashPoints)
   w.scene.add(splashPoints)
   return splash

@@ -1,9 +1,11 @@
 // Run with the dev server active, or set SMOKE_URL to another build of the journey.
 //   node scripts/pause.mjs
-// Playwright's Escape does not reliably trigger the browser's native pointer
-// unlock. Exercise a real exit separately from deterministic event ordering.
+// All pointer lock events are simulated by default. To exercise Chrome's
+// native exit in the final case, opt in with --native-lock. This can move
+// the system cursor even if the browser is headless.
 import { strict as assert } from 'node:assert'
 import { chromium } from 'playwright'
+import { gamePage } from './game-page.mjs'
 
 const browser = await chromium.launch({
   channel: 'chrome',
@@ -13,8 +15,8 @@ const url = process.env.SMOKE_URL || 'http://127.0.0.1:5173/'
 const errors = []
 let page
 
-async function enter({ reducedMotion = 'no-preference', mockLock = true } = {}) {
-  page = await browser.newPage({ viewport: { width: 960, height: 600 }, reducedMotion })
+async function enter({ reducedMotion = 'no-preference', nativeLock = false } = {}) {
+  page = await gamePage(browser, { viewport: { width: 960, height: 600 }, reducedMotion, nativeLock })
   page.on('pageerror', (e) => errors.push(e.message))
   page.setDefaultTimeout(20000)
   await page.goto(url)
@@ -63,7 +65,7 @@ async function enter({ reducedMotion = 'no-preference', mockLock = true } = {}) 
         if (held) setTimeout(() => document.exitPointerLock(), 0)
       }
     }
-  }, mockLock)
+  }, !nativeLock)
   await page.click('#enter')
   await page.waitForSelector('body.play', { state: 'attached' })
 }
@@ -213,7 +215,12 @@ try {
   assert.ok(cancel.some((e) => e.name === 'cancel'))
   await page.close()
 
-  await enter({ reducedMotion: 'reduce', mockLock: false })
+  const nativeLock = process.argv.includes('--native-lock')
+  await enter({ reducedMotion: 'reduce', nativeLock })
+  if (!nativeLock) {
+    await page.evaluate(() => window.allowLock())
+    await lockCanvas()
+  }
   // The element can be assigned before pointerlockchange runs. Wait for the
   // actual acquisition event before asking Chrome to release the pointer.
   const locked = await page
@@ -230,12 +237,14 @@ try {
     await page.evaluate(() => document.exitPointerLock())
     await page.waitForSelector('#menu[open]')
   } else {
+    assert.ok(nativeLock, 'Simulated pointer lock should always succeed')
     console.warn('Native lock unavailable. Using drag mode for reduced motion.')
     await page.keyboard.press('Escape')
   }
   await paused()
   await holdEscape()
-  await resumed(locked ? 'Real pointer lock loss, reduced motion' : 'Reduced motion', 'instant')
+  const mode = nativeLock ? 'Real' : 'Simulated'
+  await resumed(locked ? mode + ' pointer lock loss, reduced motion' : 'Reduced motion', 'instant')
   assert.deepEqual(errors, [])
 } catch (error) {
   if (page && !page.isClosed()) console.error(await page.evaluate(() => window.pauseLog).catch(() => []))

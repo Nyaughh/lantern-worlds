@@ -2,6 +2,7 @@
 import { strict as assert } from 'node:assert'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
+import { gamePage } from './game-page.mjs'
 
 const url = new URL(
   process.argv.includes('--offline')
@@ -12,7 +13,7 @@ url.searchParams.set('map', 'ridge')
 url.searchParams.set('bench', '1')
 const browser = await chromium.launch({ channel: 'chrome' })
 try {
-  const page = await browser.newPage({ viewport: { width: 640, height: 400 } })
+  const page = await gamePage(browser, { viewport: { width: 640, height: 400 } })
   if (url.protocol === 'file:') await page.context().setOffline(true)
   await page.goto(url.href)
   await page.waitForFunction(() => window.trail?.offering)

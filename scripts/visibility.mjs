@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { chromium } from 'playwright'
+import { gamePage } from './game-page.mjs'
 
 // Run against the dev server or a built preview with node scripts/visibility.mjs.
 // The bench query exposes the station. This test never starts its timed route.
@@ -13,7 +14,7 @@ const browser = await chromium.launch({
 })
 const errors = []
 try {
-  const page = await browser.newPage({ viewport: { width: 768, height: 432 }, deviceScaleFactor: 1 })
+  const page = await gamePage(browser, { viewport: { width: 768, height: 432 }, deviceScaleFactor: 1 })
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text().slice(0, 550))

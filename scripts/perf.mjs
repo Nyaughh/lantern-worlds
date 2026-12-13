@@ -1,6 +1,7 @@
 // Check camera culling against full geometry at the ten shrine test viewpoints.
 // Start the dev server or set BENCH_URL to a production preview.
 import { chromium } from 'playwright'
+import { gamePage } from './game-page.mjs'
 import assert from 'node:assert/strict'
 const url = new URL(process.env.BENCH_URL || 'http://127.0.0.1:5173/')
 url.searchParams.set('map', 'pass')
@@ -10,7 +11,7 @@ const b = await chromium.launch({
   args: ['--enable-gpu', '--ignore-gpu-blocklist', '--force-high-performance-gpu'],
 })
 try {
-  const p = await b.newPage({ viewport: { width: 1280, height: 720 } })
+  const p = await gamePage(b, { viewport: { width: 1280, height: 720 } })
   const errors = []
   p.on('pageerror', (e) => errors.push(e.message))
   await p.goto(url.href)

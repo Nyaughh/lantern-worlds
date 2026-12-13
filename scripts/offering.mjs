@@ -4,6 +4,7 @@
 import { strict as assert } from 'node:assert'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
+import { gamePage } from './game-page.mjs'
 
 const url = new URL(
   process.argv.includes('--offline')
@@ -18,7 +19,7 @@ const browser = await chromium.launch({
 })
 
 async function run(touch) {
-  const page = await browser.newPage({
+  const page = await gamePage(browser, {
     viewport: touch ? { width: 393, height: 852 } : { width: 960, height: 540 },
     isMobile: touch,
     hasTouch: touch,
@@ -72,7 +73,11 @@ async function run(touch) {
       gait.reset()
     })
     await ready()
-    assert.match(await page.textContent('#action'), /offering/i)
+    assert.equal(
+      (await page.textContent('#action')).replace(/\s+/g, ' '),
+      (touch ? 'Tap' : 'E') + ' · Make an offering',
+    )
+    assert.equal(await page.locator('#action svg, #action kbd').count(), 0)
     assert.equal(await page.evaluate(() => window.trail.prefs.movement), !touch)
 
     // Interrupt the first attempt while its props are visible, then return

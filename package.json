@@ -24,6 +24,7 @@
     "test:menu-sound": "node scripts/menu-sound.mjs",
     "test:shrine-sound": "node scripts/shrine-sound.mjs",
     "test:offering": "node scripts/offering.mjs",
+    "test:pool": "node scripts/pool.mjs",
     "test:culling": "node scripts/perf.mjs",
     "format": "prettier --write examples test scripts vite.config.ts --ignore-unknown"
   },

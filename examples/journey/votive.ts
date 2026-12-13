@@ -10,6 +10,7 @@ function finish(w: World, metal = false) {
       ...w.light.uniforms,
       torchPower: { value: 0 },
       held: { value: 0 },
+      minted: { value: false },
     },
     defines: metal ? { METAL: 1 } : {},
     vertexColors: true,
@@ -30,6 +31,7 @@ function finish(w: World, metal = false) {
       varying vec3 P,N,C,local;
       varying vec2 st;
       uniform float torchPower,held;
+      uniform bool minted;
       void main(){
         vec3 n=normalize(N), v=normalize(cameraPosition-P);
         vec3 a=irradiance(P,n);
@@ -45,6 +47,13 @@ function finish(w: World, metal = false) {
           c+=(C+.035)*(pane*vec3(1.75,.99,.4)+edge*1.75+.49*rim);
           float patina=sin(51.*st.x+cos(31.*st.y))*cos(71.*st.y+1.7*cos(17.*st.x));
           c*=.91+.057*patina+.032*sin(357.*st.y+2.9*patina);
+          if(minted){
+            // The relief catches a narrower band of sky than the bell.
+            float glint=pow(max(0.,dot(r,normalize(vec3(-.28,.9,.32)))),44.);
+            float worn=smoothstep(.053,.073,abs(local.z));
+            c*=.73+.37*worn+.06*patina;
+            c+=C*glint*(.86+1.4*worn);
+          }
         #else
           c*=.47+.74*smoothstep(-.64,.96,dot(n,normalize(vec3(-.62,1.,.48))));
           c+=C*rim*.13;
@@ -143,6 +152,20 @@ function fiveYen(metal: T.Material) {
         [s * 0.843, -0.17 + j * 0.057, 0.054],
         0.012,
       )
+  // Two young shoots on the reverse, glimpsed as the coin tips over.
+  for (const side of [-1, 1]) {
+    parts.segment(line, rim, [side * 0.39, -0.36, -0.059], [side * 0.58, 0.25, -0.059], 0.015)
+    for (let j = 0; j < 4; j++) {
+      const direction = j % 2 === 0 ? 1 : -1
+      parts.add(
+        grain,
+        rim,
+        [side * (0.45 + j * 0.042 + 0.088 * direction), -0.19 + j * 0.133, -0.061],
+        [0.131, 0.051, 0.025],
+        new T.Euler(0, 0, side * direction * 0.76),
+      )
+    }
+  }
   // 五円
   for (const [a, b, x, y] of [
     [-0.418, -0.434, -0.07, -0.434],
@@ -166,8 +189,40 @@ function fiveYen(metal: T.Material) {
   return coin
 }
 
-// Both editions of the pass share one bell. Only the journey edition
-// adds the worshipper's hands and offering.
+// A local contact shadow on the struck slat. The hall uses a static sun
+// shadow, so redrawing all of its casters for a moving coin would be costly.
+function rimShadow(coin: T.Mesh) {
+  const spot = new T.Mesh(
+    new T.PlaneGeometry(0.113, 0.061),
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { center: { value: coin.position } },
+      vertexShader: `
+      varying vec3 d;
+      uniform vec3 center;
+      void main(){
+        vec4 p=modelMatrix*vec4(position,1.);
+        d=center-p.xyz;
+        gl_Position=projectionMatrix*viewMatrix*p;
+      }`,
+      fragmentShader: `
+      varying vec3 d;
+      void main(){
+        float h=dot(d.yz,vec2(.896,-.444));
+        float rise=max(0.,h-.0145);
+        vec2 q=vec2(d.x,dot(d.yz,vec2(.444,.896)));
+        float r=length(q/vec2(.021+.52*rise,.008+.65*rise));
+        float fade=smoothstep(-.003,.009,h)*(1.-smoothstep(.012,.064,h));
+        gl_FragColor=vec4(.013,.006,.003,.62*fade*(1.-smoothstep(.05,1.,r)));
+      }`,
+    }),
+  )
+  spot.visible = false
+  spot.name = 'Offering / rim shadow'
+  return spot
+}
+
 const instruments = new WeakMap<World, { bell: T.Mesh; rope: T.Mesh; held: { value: number } }>()
 export function shrineBell(w: World) {
   const existing = instruments.get(w)
@@ -278,7 +333,10 @@ export function shrineBell(w: World) {
 export function votive(w: World) {
   const { bell, rope, held } = shrineBell(w)
   const { left, right } = createHands(w)
-  const coin = fiveYen(bell.material as T.Material)
-  w.scene.add(left, right, coin)
-  return { left, right, coin, bell, rope, held }
+  const brass = finish(w, true)
+  brass.uniforms.minted.value = true
+  const coin = fiveYen(brass)
+  const shadow = rimShadow(coin)
+  w.scene.add(left, right, coin, shadow)
+  return { left, right, coin, shadow, bell, rope, held }
 }

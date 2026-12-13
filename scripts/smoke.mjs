@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { chromium } from 'playwright'
+import { gamePage } from './game-page.mjs'
 import { pathToFileURL } from 'node:url'
 
 const offline = process.argv.includes('--offline')
@@ -14,7 +15,7 @@ const browser = await chromium.launch({
 const errors = []
 const pages = []
 async function visit(touch = false, bench = false) {
-  const p = await browser.newPage({
+  const p = await gamePage(browser, {
     viewport: touch ? { width: 393, height: 852 } : { width: 1280, height: 720 },
     isMobile: touch,
     hasTouch: touch,
@@ -47,6 +48,11 @@ async function visit(touch = false, bench = false) {
   entry.searchParams.set('map', 'hall')
   if (bench) entry.searchParams.set('bench', '1')
   await p.goto(entry.href)
+  assert.equal(
+    await p.evaluate(() => typeof HTMLCanvasElement.prototype.requestPointerLock),
+    'undefined',
+    'Automated pages must not capture the system pointer',
+  )
   if (!bench)
     await p.waitForFunction(() => document.querySelector('#enter span')?.textContent.includes('to walk'))
   else await p.waitForFunction(() => window.benchmark?.ready)
@@ -64,9 +70,8 @@ try {
   await p.waitForFunction(() => window.peak > 0.005)
   console.log('Walk, jump and audio peak', await p.evaluate(() => window.peak))
   await p.keyboard.press('f')
-  if (await p.evaluate(() => !!document.pointerLockElement))
-    await p.evaluate(() => document.exitPointerLock())
-  else await p.keyboard.press('Escape')
+  assert.equal(await p.evaluate(() => document.pointerLockElement), null)
+  await p.keyboard.press('Escape')
   await p.waitForSelector('dialog[open]')
   await p.waitForFunction(() => window.meter.context.state === 'suspended')
   await p.waitForFunction(() =>

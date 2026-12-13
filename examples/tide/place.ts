@@ -10,6 +10,7 @@ import { addHall } from './hall.js'
 import { addPumps } from './pumps.js'
 import { addGarden } from './garden.js'
 import { addHeadland } from './headland.js'
+import { immersion, poolMotion } from './pool.js'
 
 export const start: [number, number, number] = [-5.84, 0, 10.23]
 export async function station(canvas: HTMLCanvasElement, externalSound?: Soundscape) {
@@ -58,7 +59,7 @@ export async function station(canvas: HTMLCanvasElement, externalSound?: Soundsc
   for (const reef of below) mirror.exclude.add(reef)
   addService(w, f.material)
   addHeadland(w, f.material)
-  const splash = waterfront(w, mirror, f, textures.floor_nor_gl)
+  const pool = poolMotion(w, waterfront(w, mirror, f, textures.floor_nor_gl))
   const sound = externalSound ?? new Soundscape()
   const prefs = {
     movement: true,
@@ -80,11 +81,12 @@ export async function station(canvas: HTMLCanvasElement, externalSound?: Soundsc
       const water =
         1 - smooth(Math.hypot(Math.max(0, Math.abs(x) - 4.15), Math.max(0, Math.abs(z) - 8.35)), 0, 7)
       const surface = foot(x, z)
+      const depth = immersion(x, z)
       return {
         surface,
         indoor: 1 - outside,
-        water: Math.max(water, outside * 0.58),
-        speed: surface === 'water' ? 1.48 : surface === 'grass' ? 2.07 : 2.31,
+        water: Math.max(0.44 * water + 0.56 * depth, outside * 0.58),
+        speed: surface === 'water' ? 1.76 - 0.53 * depth : surface === 'grass' ? 2.07 : 2.31,
         machinery: Math.max(
           (1 - smooth(Math.hypot(x, z + 11.7), 0, 12)) * 0.42,
           (1 - smooth(x, -12, -5)) * smooth(z, -13, -10) * (1 - smooth(z, 9, 13)),
@@ -92,13 +94,14 @@ export async function station(canvas: HTMLCanvasElement, externalSound?: Soundsc
       }
     },
     onContact(x, z, surface, force) {
-      if (surface === 'water') splash(x, z, force)
+      if (surface === 'water') pool.contact(x, z, force)
     },
   })
   function simulate(dt: number) {
     fan(w.time.value)
     delta = dt
     gait.update(dt, prefs)
+    pool.update(dt, prefs.movement)
   }
   const dtSafe = (current: number, target: number, dt: number) =>
     dt <= 0 ? target : MathUtils.damp(current, target, 3.1, dt)
