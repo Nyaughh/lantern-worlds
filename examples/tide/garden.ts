@@ -1,3 +1,4 @@
+import { climate, climateGLSL } from '../climate.js'
 import * as T from 'three'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Batch, lightGLSL, seeded, type World } from '@nyaughh/lantern'
@@ -102,17 +103,18 @@ function sprigs() {
 
 const vertexShader =
   lightGLSL +
+  climateGLSL +
   `
   uniform float clock;
   attribute float flex;
-  varying vec3 paint;
+  varying vec3 paint, point;
   varying vec2 coord;
   void main(){
     coord = uv;
     vec3 p=position;
     float gust=sin(p.x*1.27+p.z*.64+clock*1.55)+.52*sin(p.x*.82-p.z*2.3+clock*2.13);
     float flutter=.23*sin(p.z*4.1+p.x*6.2+clock*4.7);
-    p.xz+=flex*vec2(-gust-flutter, .47*gust-flutter);
+    p.xz+=flex*(1.+rainfall*.7)*vec2(-gust-flutter, .47*gust-flutter);
     p.y-=flex*.17*abs(gust);
     vec3 n=normalize(normal);
     vec3 eye=normalize(cameraPosition-p);
@@ -121,18 +123,21 @@ const vertexShader =
     float leaf=.16+.43*max(0.,dot(n,sun))+.18*rim;
     float shadow=visibility(position,vec3(0.,1.,0.));
     vec3 transmission=mix(vec3(1.),vec3(1.12,.97,.62),rim);
-    paint=color*(sky*.71+sunlight*shadow*leaf*transmission*.44);
+    point=p;
+    paint=color*(sky*skylight*.71+sunlight*shadow*leaf*transmission*.44);
     gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
   }
 `
-const fragmentShader = `
+const fragmentShader =
+  climateGLSL +
+  `
   uniform sampler2D sprig;
   varying vec2 coord;
-  varying vec3 paint;
+  varying vec3 paint,point;
   void main(){
     vec4 texel=texture2D(sprig,coord);
     if(texel.a<.39) discard;
-    gl_FragColor=vec4(paint*texel.rgb*1.31,1.);
+    gl_FragColor=vec4(coastalHaze(paint*texel.rgb*1.31,point),1.);
   }
 `
 
@@ -281,7 +286,7 @@ export function addGarden(w: World, material: (kind: 'rock' | 'wood') => T.Mater
     side: T.DoubleSide,
     vertexShader,
     fragmentShader,
-    uniforms: { ...w.light.uniforms, clock: w.time, sprig: { value: texture } },
+    uniforms: { ...w.light.uniforms, ...climate, clock: w.time, sprig: { value: texture } },
   })
   const rocks = new Batch(),
     wood = new Batch()

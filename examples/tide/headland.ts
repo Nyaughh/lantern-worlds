@@ -1,3 +1,4 @@
+import { climate, climateGLSL } from '../climate.js'
 import * as T from 'three'
 import { Batch, seeded, type World } from '@nyaughh/lantern'
 
@@ -404,4 +405,51 @@ export function addHeadland(w: World, material: (kind: Finish) => T.Material) {
   glint.name = 'Lantern flash'
   glint.position.set(...pos(0, 19, 0))
   w.scene.add(glint)
+
+  // Project the beam across the line of sight so the cone never turns
+  // edge-on as it rotates. Its sweep matches the lantern flash.
+  const beam = new T.Mesh(
+    new T.PlaneGeometry(1, 1),
+    new T.ShaderMaterial({
+      uniforms: { ...climate, clock: w.time },
+      transparent: true,
+      depthWrite: false,
+      side: T.DoubleSide,
+      forceSinglePass: true,
+      blending: T.AdditiveBlending,
+      vertexShader: `
+      uniform float clock;
+      varying vec2 beamUV;
+      varying float facing;
+      void main(){
+        float a=.85*clock-.165;
+        vec3 axis=vec3(sin(a),-.043,cos(a));
+        vec3 origin=modelMatrix[3].xyz;
+        vec3 eye=normalize(cameraPosition-origin);
+        facing=dot(axis,eye);
+        float t=uv.x;
+        vec3 p=origin+axis*(1.5+66.*t);
+        p+=normalize(cross(axis,eye))*position.y*(1.9+10.*t);
+        beamUV=vec2(t,position.y*2.);
+        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+      }`,
+      fragmentShader:
+        climateGLSL +
+        `
+      varying vec2 beamUV;
+      varying float facing;
+      void main(){
+        float t=beamUV.x;
+        float focus=exp(-5.4*beamUV.y*beamUV.y);
+        float scatter=(.02+.12*cloudCover+.081*night)*(.57+.48*max(facing,0.));
+        float fade=pow(max(0.,1.-t),2.)*smoothstep(.0,.016,t);
+        gl_FragColor=vec4(vec3(1.,.79,.5)*focus*scatter*fade,1.);
+      }`,
+    }),
+  )
+  beam.position.copy(glint.position)
+  beam.name = 'Beacon in mist'
+  beam.frustumCulled = false
+  w.scene.add(beam)
+  return beam
 }

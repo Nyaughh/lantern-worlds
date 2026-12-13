@@ -7,6 +7,8 @@ import {
   type MenuCue,
   type Quality,
 } from '@nyaughh/lantern'
+import { advance, climate, lighting, phases, readConditions, skies } from '../climate.js'
+import { precipitation, RainSound, shelter } from './rain.js'
 import { ink } from './ink.js'
 import { Atlas, regions, sites, type Region, type Landmark } from './atlas.js'
 import type { station } from '../tide/place.js'
@@ -31,6 +33,8 @@ const touch = matchMedia('(pointer: coarse)').matches
 const display = matchMedia('(dynamic-range: high)')
 const query = new URLSearchParams(location.search)
 const bench = query.has('bench')
+const conditions = readConditions(query)
+const rainSound = new RainSound()
 
 // Observe unloaded animation frames in parallel with fetching the first map.
 // A solid 60 FPS on a 60 Hz panel should keep full resolution. A 120+ Hz
@@ -105,7 +109,7 @@ const beginning = () => sites[current() === 'coast' ? 0 : 2]
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 const pauseHint = touch
   ? 'Drag on the left to walk and on the right to look.'
-  : 'WASD   Walk     ·     Space   Jump     ·     M   Fast travel     ·     Esc   Pause'
+  : 'WASD   Walk     ·     Space   Jump     ·     T   World     ·     M   Fast travel     ·     Esc   Pause'
 function hint(text: string, ms = 4400) {
   window.clearTimeout(timer)
   tip.textContent = text
@@ -202,6 +206,19 @@ function install(game: Scene, region: Region) {
     action.hidden = !target
     if (target) action.textContent = (touch ? 'Tap' : 'E') + '   ·   ' + target.label
   }
+  const light = lighting(w)
+  const coast = region === 'coast'
+  const rain = precipitation(w, coast)
+  if ('mirror' in game) game.mirror.exclude.add(rain)
+  const render = w.beforeRender!
+  w.beforeRender = (renderer, scene, camera) => {
+    rain.visible = conditions.weather === 'rain'
+    rain.geometry.instanceCount = w.budget.scale < 0.78 ? 4900 : 9200
+    // Apply colors before the mirror is rendered. The map sets its own shaft power.
+    light(conditions)
+    render(renderer, scene, camera)
+    w.pipeline.shafts.value *= 1 - 0.93 * climate.cloudCover.value
+  }
   w.onPause = () => pause()
   const intervals: number[] = []
   const stats = find('stats')
@@ -210,6 +227,11 @@ function install(game: Scene, region: Region) {
     firstFrames = 0,
     epoch = 0
   w.onFrame = (dt) => {
+    if (playing) {
+      advance(conditions, dt)
+      if (conditions.weather === 'rain')
+        rainSound.mix(opts.volume, shelter(coast, w.player.position.x, w.player.position.z))
+    }
     if (scope && region === 'coast') {
       w.camera.position.set(0.078, 1.79, -19.46)
       w.camera.rotation.set(0.182, -0.164, 0, 'YXZ')
@@ -311,6 +333,7 @@ function play(deferLock = false, returning = false) {
   classes.add('play')
   if (!returning) effect.set(false, !opts.animate)
   if (first && !transitioning) hint(pauseHint)
+  if (conditions.weather === 'rain' && opts.volume) rainSound.start()
   audioStarted = true
   audio.unlock().catch(() => hint('Sound unavailable on this device'))
   // Keep audio device setup off the first playable frame. A menu action
@@ -336,6 +359,7 @@ function pause(next: Panel = 'pause', silent = false) {
   if (transitioning) pauseRequested = true
   if (!playing || !director.active) return
   playing = false
+  rainSound.stop()
   offering()?.cancel()
   if (scope) useScope(false)
   get().prefs.crouching = false
@@ -374,17 +398,45 @@ function focusChoice(i: number, focus = true, silent = false) {
   if (!silent && before !== selected) cue('move')
   if (focus) list[selected].focus({ preventScroll: true })
 }
-function settingsTab(play: boolean) {
-  find('display-options').hidden = play
-  find('play-options').hidden = !play
-  button('display-tab').setAttribute('aria-pressed', String(!play))
-  button('play-tab').setAttribute('aria-pressed', String(play))
+type Tab = 'display' | 'play' | 'world'
+function worldButtons() {
+  const times = find('time-picks').querySelectorAll('button')
+  times.forEach((b, i) => {
+    b.setAttribute('aria-pressed', String(i === Math.round(conditions.phase) % phases.length))
+  })
+  find('weather-picks')
+    .querySelectorAll('button')
+    .forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.value === conditions.weather))
+      if (b.value === 'sunny') b.textContent = Math.round(conditions.phase) === 3 ? 'Clear' : 'Sunny'
+    })
+  input('cycle').checked = conditions.cycle
+}
+function settingsTab(tab: Tab) {
+  for (const name of ['display', 'play', 'world']) {
+    find(name + '-options').hidden = name !== tab
+    button(name + '-tab').setAttribute('aria-pressed', String(tab === name))
+  }
+  if (tab === 'world') worldButtons()
+  menu.classList.toggle('preview', tab === 'world')
+  effect.set(tab !== 'world', !opts.animate)
+}
+function openWorld() {
+  if (playing) pause('settings')
+  else if (!menu.open) titlePanel('settings')
+  else if (panel !== 'settings') present('settings')
+  settingsTab('world')
+  button('world-tab').focus()
 }
 let presenting = false
 function present(mode: Panel) {
   presenting = true
   const from = menu.open ? panel : 'pause'
   if (menu.open && mode !== panel) cue(mode === 'pause' ? 'back' : 'select')
+  if (menu.classList.contains('preview')) {
+    menu.classList.remove('preview')
+    effect.set(true, !opts.animate)
+  }
   panel = mode
   menu.dataset.screen = mode
   find('heading').textContent =
@@ -411,7 +463,7 @@ function present(mode: Panel) {
   if (mode === 'pause')
     focusChoice(from === 'settings' ? 2 : from === 'atlas' ? 1 : from === 'controls' ? 3 : 0, true, true)
   else if (mode === 'settings') {
-    settingsTab(false)
+    settingsTab('display')
     hdrUI()
     button('display-tab').focus()
   } else if (mode === 'controls') button('back').focus()
@@ -516,6 +568,8 @@ async function changeHDR(checked: boolean) {
 function adjustVolume(v: number) {
   if (opts.volume > 0 && v === 0) previousVolume = opts.volume
   opts.volume = v
+  if (playing && v && conditions.weather === 'rain') rainSound.start()
+  if (!v) rainSound.stop()
   audio.volume = v
   menuSound.volume = v
   input('volume').value = String(Math.round(v * 100))
@@ -598,13 +652,47 @@ function settings() {
       button('full').hidden = true
     }
   }
-  function switchTab(play: boolean) {
-    if (find('display-options').hidden === play) return
-    cue('select')
-    settingsTab(play)
+  for (const tab of ['play', 'display', 'world'] as const) {
+    button(tab + '-tab').onclick = () => {
+      if (!find(tab + '-options').hidden) return
+      cue('select')
+      settingsTab(tab)
+    }
   }
-  button('play-tab').onclick = () => switchTab(true)
-  button('display-tab').onclick = () => switchTab(false)
+  function preview() {
+    worldButtons()
+    cue('select')
+    // Drop the previous lighting history without advancing the simulation.
+    const game = get()
+    const temporal = game.prefs.temporal
+    game.prefs.temporal = false
+    game.w.draw()
+    game.prefs.temporal = temporal
+    game.w.draw()
+  }
+  find('time-picks')
+    .querySelectorAll('button')
+    .forEach(
+      (b) =>
+        (b.onclick = () => {
+          conditions.phase = phases.findIndex((phase) => phase === b.value)
+          conditions.cycle = false
+          preview()
+        }),
+    )
+  find('weather-picks')
+    .querySelectorAll('button')
+    .forEach(
+      (b) =>
+        (b.onclick = () => {
+          conditions.weather = skies.find((s) => s === b.value)!
+          preview()
+        }),
+    )
+  input('cycle').onchange = () => {
+    conditions.cycle = input('cycle').checked
+    cue('toggle')
+  }
 }
 function bindings() {
   const rows = touch
@@ -625,6 +713,7 @@ function bindings() {
         ['Lower view', 'C'],
         ['Flashlight', 'F'],
         ['Interact', 'E'],
+        ['Time and weather', 'T'],
         ['Fast travel', 'M'],
         ['Pause', 'Esc'],
       ]
@@ -720,6 +809,16 @@ function controls() {
       return
     }
     if (!ready || e.metaKey || e.ctrlKey || e.altKey) return
+    if (e.code === 'KeyT' && !leaving && !offering()?.active) {
+      e.preventDefault()
+      if (!e.repeat) {
+        if (menu.open && menu.classList.contains('preview')) {
+          if (menuFromTitle) toTitle()
+          else void resume()
+        } else openWorld()
+      }
+      return
+    }
     if (menu.open) {
       if (panel === 'atlas' && atlas.key(e.code)) {
         e.preventDefault()
@@ -795,6 +894,7 @@ function controls() {
       effect.dispose()
       director.dispose()
       menuSound.dispose()
+      rainSound.dispose()
       audio.dispose()
     }
   })

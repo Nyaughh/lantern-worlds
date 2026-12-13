@@ -219,11 +219,11 @@ const fragmentShader =
     float h=texture2D(shore,vec2(atlas(vec2(q.x,0.)).x,.2)).g*10.2-3.;
     float land=(1.-smoothstep(h-1.23,h+1.1,q.y))*smoothstep(-3.,-.75,q.y);
     vec3 rock=vec3(.061,.081,.097);
-    env=mix(env,rock,land*.74);
+    env=mix(env,rock*skylight,land*.74);
     float width=2.88-.069*(q.y-4.5);
     float mask=(1.-smoothstep(width-.21,width+.22,x))*smoothstep(3.7,4.5,q.y)*(1.-smoothstep(20.,21.,q.y));
     vec3 wall=mix(vec3(.35,.41,.49),vec3(.201,.092,.079),step(9.58,q.y)*step(q.y,13.42));
-    env=mix(env,wall,mask);
+    env=mix(env,wall*skylight,mask);
     vec2 offset=q-vec2(14.,19.);
     float flash=pow(max(0.,cos(.85*seconds)),30.);
     return env+vec3(1.,.57,.18)*exp(-.64*dot(offset,offset))*(2.+flash*15.);
@@ -264,7 +264,7 @@ const fragmentShader =
     vec3 body=mix(vec3(.009,.057,.077),vec3(.012,.135,.143),shallows);
     body*=.86+.52*(P.y+3.)+max(0.,crest)*1.26;
     body+=vec3(.006,.068,.055)*pow(max(0.,dot(sun,-V)),3.)*smoothstep(-.4,.5,P.y+3.);
-    vec3 C=mix(body,env,fresnel);
+    vec3 C=mix(body*skylight,env,fresnel);
     float shine=max(0.,dot(sun,R));
     C+=sunlight*(.22*pow(shine,113.)+(1.6+4.2*choppy)*pow(shine,421.+1771.*choppy));
     // Small patches of white water linger after a crest and spill back from the rocks.
@@ -282,12 +282,13 @@ const fragmentShader =
     float caps=smoothstep(.306,.5,crest)*smoothstep(.66,1.,pattern);
     float bubbles=min(1.,wash+caps*.85)*(.69+.18*cells+.13*fine);
     float lit=.72+.32*max(0.,dot(sun,N))+.15*pattern;
-    C=mix(C,vec3(.71,.81,.83)*lit,bubbles);
-    C+=vec3(.02,.058,.058)*surf;
+    C=mix(C,vec3(.71,.81,.83)*lit*skylight,bubbles);
+    C+=vec3(.02,.058,.058)*surf*skylight;
+    if(rainfall>0. && d<13.) C+=skylight*.22*rainRing(P.xz,seconds)*(1.-smoothstep(6.,13.,d));
     float occlusion=smoothstep(.03,.68,shoreDist+.084*c.z);
     C*=.51+.49*occlusion;
     // Match the dome at the end of the sea mesh, including its pale horizon tint.
-    vec3 horizon=mix(sky(-V),vec3(.57,.68,.8),.24*(1.-smoothstep(0.,.11,abs(V.y))));
+    vec3 horizon=mix(sky(-V),vec3(.57,.68,.8)*skylight,.24*(1.-smoothstep(0.,.11,abs(V.y))));
     C=mix(air(C,P),horizon,smoothstep(98.,304.,d));
     gl_FragColor=vec4(C,1.);
   }`

@@ -60,7 +60,22 @@
       <button id="home">Return to title</button>
     </nav>
     <section class="screen" id="settings" aria-label="Settings">
-      <div class="tabs"><button id="display-tab" aria-pressed="true">Display</button><button id="play-tab" aria-pressed="false">Gameplay</button></div>
+      <div class="tabs"><button id="display-tab" aria-pressed="true">Display</button><button id="play-tab" aria-pressed="false">Gameplay</button><button id="world-tab" aria-pressed="false" aria-keyshortcuts="T">World</button></div>
+      <div id="world-options" hidden>
+        <fieldset><legend>Time of day</legend>
+          <div class="choices" id="time-picks">
+            <button value="dawn">Dawn</button><button value="day">Day</button>
+            <button value="dusk">Dusk</button><button value="night">Night</button>
+          </div>
+        </fieldset>
+        <label>Day and night cycle <input id="cycle" type="checkbox"></label>
+        <fieldset><legend>Weather</legend>
+          <div class="choices" id="weather-picks">
+            <button value="sunny">Sunny</button><button value="cloudy">Cloudy</button>
+            <button value="rain">Rain</button><button value="fog">Fog</button>
+          </div>
+        </fieldset>
+      </div>
       <div id="display-options">
         <label>Quality <select id="quality"><option value="auto">Adaptive</option><option value="high">High</option><option value="balanced">Balanced</option><option value="low">Performance</option></select></label>
         <label>Exposure <input id="exposure" type="range" min="-2" max="2" step=".1" value="0"><output id="ev">0 EV</output></label>

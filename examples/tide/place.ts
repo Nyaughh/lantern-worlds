@@ -1,3 +1,4 @@
+import { climate } from '../climate.js'
 import { World, Planar, Soundscape, Gait } from '@nyaughh/lantern'
 import { Box3, Vector3, MathUtils } from 'three'
 import { grid, bed, sun, foot, poolY, structure } from './layout.js'
@@ -58,7 +59,7 @@ export async function station(canvas: HTMLCanvasElement, externalSound?: Soundsc
   const below = reefs.filter((reef) => reef.geometry.boundingBox!.max.y < mirror.height - 0.12)
   for (const reef of below) mirror.exclude.add(reef)
   addService(w, f.material)
-  addHeadland(w, f.material)
+  const beam = addHeadland(w, f.material)
   const pool = poolMotion(w, waterfront(w, mirror, f, textures.floor_nor_gl))
   const sound = externalSound ?? new Soundscape()
   const prefs = {
@@ -117,6 +118,7 @@ export async function station(canvas: HTMLCanvasElement, externalSound?: Soundsc
     w.pipeline.shafts.value = prefs.shafts ? 1.55 - 0.96 * outside : 0
     w.pipeline.aa.value = !w.pipeline.temporal && w.budget.scale > 0.64
     for (const reef of below) reef.visible = !behindSeawall(camera.position, reef.geometry.boundingBox!)
+    beam.visible = climate.cloudCover.value > 0 || climate.lamplight.value > 0.05
     mirror.enabled = prefs.reflections
     const { width, height } = w.stats()
     const ratio = w.budget.scale > 0.77 ? 0.59 : 0.39

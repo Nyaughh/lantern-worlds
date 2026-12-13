@@ -1,3 +1,4 @@
+import { climate, climateGLSL } from './climate.js'
 import * as THREE from 'three'
 
 // Elevation profiles are art directed from the shrine. Each tuple gives a
@@ -174,7 +175,7 @@ const fragmentShader = /* glsl */ `
     float elevation = vWorld.y / (6. + radius*.086);
     vec3 floorMist = vec3(.28,.365,.46) + pow(facing,6.)*vec3(.84,.54,.26);
     if (elevation <= -.55) {
-      gl_FragColor = vec4(floorMist, 1.);
+      gl_FragColor = vec4(haze(floorMist*skylight, radius), 1.);
       return;
     }
     vec3 pigment = vTint;
@@ -209,15 +210,17 @@ const fragmentShader = /* glsl */ `
     p += .95*noise2d(p*.58 - vWorld.xz*.075);
     float cloud = noise2d(p) + .5*noise2d(p*2.26) + .2*noise2d(p*5.83);
     float bank = 1. - smoothstep(-.75, 1.94, elevation + (cloud-.85)*.72);
-    vec3 haze = mix(vec3(.23,.337,.39), vec3(.65,.626,.55), far);
-    haze += (air*.24 + halo*.18) * vec3(1.,.55,.23);
+    vec3 veil = mix(vec3(.23,.337,.39), vec3(.65,.626,.55), far);
+    veil += (air*.24 + halo*.18) * vec3(1.,.55,.23);
     vec3 mist = mix(vec3(.31,.39,.43), vec3(1.14,.96,.73), sqrt(far));
     mist += (air*.43 + halo*.27)*vec3(1.,.62,.25);
-    vec3 col = mix(pigment, haze, .025 + .79 * pow(far,.65));
+    vec3 col = mix(pigment, veil, .025 + .79 * pow(far,.65));
     col += vec3(1.,.55,.23) * (.053*air + .16*halo);
     col = mix(col, mist, bank);
     col = mix(floorMist, col, smoothstep(-.55,.54,elevation));
-    gl_FragColor = vec4(col, 1.);
+    col*=skylight;
+    col+=horizonTint*(1.-daylight)*(1.-cloudCover)*air*(.23+far*.56);
+    gl_FragColor = vec4(haze(col, radius), 1.);
   }
 `
 
@@ -331,7 +334,8 @@ export function addPeaks(scene: THREE.Scene, seed: number): void {
     const material = new THREE.ShaderMaterial({
       vertexColors: true,
       vertexShader,
-      fragmentShader,
+      uniforms: { ...climate },
+      fragmentShader: climateGLSL + fragmentShader,
       toneMapped: false,
       side: THREE.DoubleSide,
       defines: pine ? { PINES: 1 } : {},

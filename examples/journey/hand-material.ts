@@ -1,3 +1,4 @@
+import { climate, climateGLSL } from '../climate.js'
 import * as T from 'three'
 import { lightGLSL, type World } from '@nyaughh/lantern'
 
@@ -7,6 +8,7 @@ export function handMaterial(w: World, joints: T.Matrix4[]) {
   return new T.ShaderMaterial({
     uniforms: {
       ...w.light.uniforms,
+      ...climate,
       joints: { value: joints },
       torchPower: { value: 0 },
       holding: { value: 0 },
@@ -62,6 +64,7 @@ export function handMaterial(w: World, joints: T.Matrix4[]) {
     }`,
     fragmentShader:
       lightGLSL +
+      climateGLSL +
       `
     uniform float holding,press,grip,torchPower,side;
     uniform vec2 coin;
@@ -175,6 +178,7 @@ export function handMaterial(w: World, joints: T.Matrix4[]) {
       float sheen=gloss*pow(max(0.,dot(n,h)+.012*speck),shine);
       vec3 c=(base*light+sheen*vec3(1.,.81,.55)+(.018+.085*rim)*edge*vec3(1.,.74,.5))*ao;
       c+=torchPower*base*.69*nv;
+      c*=mix(skylight,vec3(1.,.66,.4),lamplight*.53);
       gl_FragColor=vec4(c,1.);
     }`,
   })

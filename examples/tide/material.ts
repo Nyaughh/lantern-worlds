@@ -1,3 +1,4 @@
+import { climate, climateGLSL, skyGLSL } from '../climate.js'
 import * as T from 'three'
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js'
 import { lightGLSL, planarGLSL, type World, type Planar } from '@nyaughh/lantern'
@@ -42,7 +43,10 @@ export async function loadTextures() {
   return maps
 }
 
-export const airGLSL = `
+export const airGLSL =
+  climateGLSL +
+  skyGLSL +
+  `
   uniform sampler2D coast;
   uniform float seconds;
   vec2 sphereUV(vec3 r) {
@@ -50,7 +54,7 @@ export const airGLSL = `
   }
   vec3 sky(vec3 r) {
     vec3 C=texture2D(coast,sphereUV(r)).rgb;
-    return min(C*vec3(1.16,1.025,.93),vec3(40.));
+    return skyColor(min(C*vec3(1.16,1.025,.93),vec3(40.)),r,sun,seconds);
   }
   vec3 air(vec3 col,vec3 p){
     vec3 D=p-cameraPosition;
@@ -58,7 +62,8 @@ export const airGLSL = `
     float s=pow(max(dot(normalize(D),sun),0.),7.);
     vec3 mist=vec3(.38,.494,.605)+vec3(.59,.43,.22)*s;
     float fog=1.-exp(-.00205*dist);
-    return mix(col,mist,fog*min(1.,.17+dist*.014));
+    mist=mix(mist,hazeColor(),max(cloudCover,1.-daylight));
+    return coastalHaze(mix(col,mist,fog*min(1.,.17+dist*.014)),p);
   }
 `
 
@@ -252,6 +257,13 @@ const fragmentShader =
       float abrasion=texture2D(crack,uv*.384).g;
       color*=mix(.42,1.12,smoothstep(.25,.64,abrasion+.035*ring));
     #endif
+    float film=0.;
+    #if defined(FLOOR) || defined(WOOD) || defined(ROCK)
+      film=rainfall*max(step(8.13,P.x),step(12.08,-P.z))*max(0.,n.y);
+      rough=mix(rough,.18,film*.94);
+      color*=1.-.36*film;
+      wet=max(wet,film);
+    #endif
     float nl=max(0.,dot(norm,sun));
     float nv=max(.001,dot(norm,v));
     vec3 h=normalize(sun+v);
@@ -274,11 +286,12 @@ const fragmentShader =
     if(lm.x>0.){vec3 enc=texture2D(bakedField,lm).rgb;ibl=mix(vec3(.016,.023,.035),enc*enc*2.5,indirect);}
     float openAir=smoothstep(7.7,9.2,P.x)+smoothstep(11.8,13.,-P.z)+smoothstep(15.,17.,-P.x);
     ibl=mix(ibl,vec3(.335,.46,.64)*(.62+.37*norm.y),sat(openAir)*indirect);
+    ibl*=skylight;
     vec3 diffuse=color*(1.-metallic);
     vec3 c=(diffuse+F*d*vis)*sunlight*(nl*direct)+ibl*diffuse*ao;
     vec3 fresnel=f0+(1.-f0)*pow(1.-nv,5.);
     vec3 spec=ibl*(.77+.51*max(norm.y,0.));
-    #ifdef FLOOR
+    #if defined(FLOOR) || defined(WOOD)
       if(wet>.012){
         vec3 mirror=reflection(P,clamp(norm.xz,-.18,.18)*.078,spec);
         spec=mix(spec,mirror,wet);
@@ -286,8 +299,22 @@ const fragmentShader =
     #endif
     #if defined(METAL) || defined(BRASS)
       vec3 rv=reflect(-v,norm);
-      spec+=.23*max(rv.y+.12,0.)*vec3(.78,.93,1.)+.14*direct;
+      spec+=skylight*(.23*max(rv.y+.12,0.)*vec3(.78,.93,1.)+.14*direct);
     #endif
+    if(film>0. && distance(cameraPosition,P)<11.){
+      spec+=film*skylight*.53;
+      c+=film*skylight*.19*rainRing(P.xz,seconds)*(1.-smoothstep(4.,11.,distance(cameraPosition,P)));
+    }
+    // The nearest pair of suspended tubes along the hall. Integrate the
+    // diffuse pool along the row and localize the reflected highlight.
+    if(lamplight>0. && abs(P.x)<8.1 && abs(P.z)<12.1){
+      vec3 delta=vec3((P.x<0.?-5.67:5.67),5.63,clamp(floor(P.z*.25)*4.+2.,-10.,10.))-P;
+      vec3 l=normalize(delta);
+      float spot=max(.0,dot(l,norm))+.15;
+      float falloff=max(.0,l.y+.08)/(3.+dot(delta,delta));
+      float specular=pow(max(0.,dot(normalize(l+v),norm)),42.);
+      c+=lamplight*vec3(6.8,8.9,8.5)*falloff*(diffuse*spot+fresnel*specular*5.);
+    }
     // Narrow fluorescent strips in the side rooms supplement the broad bake.
     if(P.z>12. || (P.x< -8. && P.z> -11.)){
       bool lab=P.z>12.;
@@ -315,6 +342,7 @@ const fragmentShader =
 export function finishes(w: World, mirror: Planar, assets: Record<string, T.Texture>, surface: T.Texture) {
   const common = {
     ...w.light.uniforms,
+    ...climate,
     ...mirror.uniforms,
     seconds: w.time,
     coast: { value: assets.coast },

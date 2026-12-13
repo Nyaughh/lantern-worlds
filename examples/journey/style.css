@@ -648,7 +648,7 @@ kbd {
 }
 .tabs {
   display: flex;
-  gap: 30px;
+  gap: clamp(12px, 3vw, 30px);
   border-bottom: 1px solid #d2c9b16e;
   margin-bottom: 4px;
 }
@@ -673,6 +673,62 @@ input[type='checkbox'] {
   width: 19px;
   height: 19px;
   accent-color: var(--red);
+}
+dialog[data-screen='settings'].preview .veil {
+  --reach: min(885px, max(54vw, 645px));
+}
+#world-options fieldset {
+  padding: 0;
+  margin: clamp(14px, 3vh, 36px) 0 10px;
+  border: 0;
+  min-width: 0;
+}
+#world-options legend {
+  color: #dfd6c5;
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+.choices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.choices button {
+  font: 500 clamp(14px, 1.18vw, 18px)/1.1 var(--caps);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  min-height: 46px;
+  color: #e2dacb;
+}
+.choices button::before {
+  content: '';
+  position: absolute;
+  inset: 2% -8%;
+  mask: var(--brush) center/100% 100% no-repeat;
+  background: #fff1da14;
+  transition: background 0.2s;
+  z-index: -1;
+}
+.choices button:hover::before {
+  background: #fff1da33;
+}
+.choices button[aria-pressed='true'] {
+  color: var(--bone);
+}
+.choices button[aria-pressed='true']::before {
+  background: var(--red);
+}
+@media (max-width: 720px) and (orientation: portrait) {
+  dialog.preview #panel {
+    justify-content: end;
+    padding-bottom: 14vh;
+  }
+  dialog[data-screen='settings'].preview .veil {
+    background: linear-gradient(transparent 14%, #090806ee 61%, #080807 100%);
+  }
+  dialog.preview .veil canvas {
+    display: none;
+  }
 }
 #settings span,
 #settings output {

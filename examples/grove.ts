@@ -154,6 +154,12 @@ export const groveLight = `
         strength=.22;
       #endif
       base*=max(.26,1.+(variation-.5)*.86+(m.b-.5)*.33+(f.a-.5)*.11);
+      #if defined(PATH) || defined(ROCK) || defined(SOIL)
+        float film=rainfall*smoothstep(.25,.95,N.y);
+        wet=mix(wet,1.,film*.89);
+        rough=mix(rough,.19,film);
+        strength*=1.-.55*film;
+      #endif
       base*=1.-wet*.42;
       vec3 offset=T*bump.x+B*bump.y;
       vec3 G=normalize(N+strength*(offset-N*dot(offset,N)));
@@ -164,7 +170,7 @@ export const groveLight = `
       float den=nh*nh*(a2-1.)+1.;
       float spec=a2/(den*den+.00001);
       float shadow=nl>0. || wet>0. ? softShadow(p,N) : 0.;
-      vec3 bounce=irradiance(p,G);
+      vec3 bounce=irradiance(p,G)*skylight;
       vec3 gloss=vec3(.033);
       #ifdef BRONZE
         gloss+=base*.49;
@@ -177,7 +183,8 @@ export const groveLight = `
           vec3 reflection=bounce*.7;
           if(direction.y>0.){
             float skyVis=smoothstep(.0,.52,direction.y)*(.085+.73*shadow);
-            reflection=mix(reflection,min(cloudLight(direction),vec3(4.)),skyVis);
+            vec3 reflectedSky=mix(min(cloudLight(direction),vec3(4.))*skylight,hazeColor(),cloudCover);
+            reflection=mix(reflection,reflectedSky,skyVis);
           }
           float grazing=pow(1.-min(nv,1.),4.);
           radiance+=wet*reflection*(.045+.61*grazing);
@@ -186,7 +193,15 @@ export const groveLight = `
       #if defined(PATH) || defined(SOIL) || defined(ROCK) || defined(TIMBER)
         float z=p.z>10.25?13.:(p.z>3.75?7.5:clamp(6.*round(p.z/6.),-18.,0.));
         vec3 delta=p-vec3(2.32*sign(p.x),1.38+clamp((9.-z)/4.9,0.,1.),z);
-        float proximity=1.-smoothstep(.08,2.65,length(delta));
+        float proximity=1.-smoothstep(.08,2.65+lamplight*1.48,length(delta));
+        #ifdef PATH
+          if(rainfall>0. && p.z> -20.18 && length(p-cameraPosition)<12.)
+            radiance+=rainRing(p.xz,time)*.21*skylight*(1.-smoothstep(5.,12.,length(p-cameraPosition)));
+          if(lamplight+rainfall>0.){
+            vec3 glint=normalize(V-normalize(delta));
+            radiance+=vec3(1.,.39,.092)*wet*proximity*pow(max(0.,dot(G,glint)),62.)*(lamplight+rainfall);
+          }
+        #endif
         radiance+=(base+.022)*vec3(3.3,1.37,.31)*proximity*proximity*(.04+.96*max(0.,dot(G,normalize(-delta))));
         radiance*=.41+.59*smoothstep(.25,.75,length(delta.xz)+.37*max(0.,delta.y+1.29));
       #endif
@@ -200,7 +215,7 @@ export const groveLight = `
         #if defined(BRONZE)
           vec3 reflected=reflect(-V,G);
           float sheen=smoothstep(.07,.82,reflected.y*.38+reflected.x*.46+.33)*(.52+.48*m.b);
-          radiance+=gloss*(sheen*(.36+f.g*.31)+.063)*vec3(1.,.94,.80);
+          radiance+=gloss*skylight*(sheen*(.36+f.g*.31)+.063)*vec3(1.,.94,.80);
         #else
           radiance+=.016*bounce*pow(max(0.,1.-nv),3.)*ao;
         #endif

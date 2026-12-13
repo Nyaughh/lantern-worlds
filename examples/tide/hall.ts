@@ -1,3 +1,4 @@
+import { climate, climateGLSL } from '../climate.js'
 import * as T from 'three'
 import { Batch, seeded, type World, lightGLSL } from '@nyaughh/lantern'
 import { atlas, basinProxy, structure, type Finish } from './layout.js'
@@ -118,9 +119,11 @@ export function addHall(w: World, f: Finishes) {
       void main(){p=position;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
       fragmentShader:
         lightGLSL +
+        climateGLSL +
         `
       varying vec3 p;
       uniform sampler2D wear,crack;
+      uniform float seconds;
       void main(){
         vec2 uv=p.zy*vec2(1.147,.90)+vec2(.467,-.648);
         vec2 d=.5-abs(fract(uv)-.5);
@@ -130,7 +133,19 @@ export function addHall(w: World, f: Finishes) {
         vec3 r=normalize(p-cameraPosition);
         float flare=pow(max(dot(r,sun),0.),14.);
         float opacity=.042+.35*edge*stain+.16*pow(stain,2.)+.051*dust+.08*flare;
-        gl_FragColor=vec4(vec3(.24,.284,.265)+flare*vec3(.8,.56,.3),opacity);
+        vec3 glass=skylight*(vec3(.24,.284,.265)+flare*vec3(.8,.56,.3)*(1.-cloudCover));
+        if(rainfall>0.){
+          vec2 cell=p.zy*vec2(19.,3.);
+          cell.y+=seconds*(.41+.43*cellRandom(vec2(floor(cell.x),7.)));
+          float seed=cellRandom(floor(cell));
+          vec2 q=fract(cell)-vec2(.23+.54*seed,.21);
+          q.x+=.049*sin(p.y*34.+seed);
+          float bead=1.-smoothstep(.035,.111,length(q*vec2(1.,3.8)));
+          float trail=(1.-smoothstep(.008,.046,abs(q.x)))*smoothstep(-.02,.01,q.y)*(1.-smoothstep(0.,.64,q.y));
+          glass+=skylight*(.49*bead+.19*trail);
+          opacity+=smoothstep(.38,.79,seed)*(.53*bead+.20*trail);
+        }
+        gl_FragColor=vec4(glass,min(.94,opacity));
       }`,
     }),
     false,
@@ -443,7 +458,21 @@ export function addHall(w: World, f: Finishes) {
     [rubber, 'rubber'],
   ] as const)
     w.scene.add(b.mesh(f.material(key)))
-  w.scene.add(fluor.mesh(new T.MeshBasicMaterial({ vertexColors: true }), false))
+  w.scene.add(
+    fluor.mesh(
+      new T.ShaderMaterial({
+        vertexColors: true,
+        uniforms: { ...climate },
+        vertexShader: `varying vec3 lightColor;
+      void main(){lightColor=color;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+        fragmentShader:
+          climateGLSL +
+          `varying vec3 lightColor;
+      void main(){gl_FragColor=vec4(lightColor*(1.+lamplight*2.6),1.);}`,
+      }),
+      false,
+    ),
+  )
 
   // Paint transfers with worn-away edges. UVs stay anchored to the wall.
   const canvas = document.createElement('canvas')
@@ -482,14 +511,15 @@ export function addHall(w: World, f: Finishes) {
   w.scene.add(
     decals.mesh(
       new T.ShaderMaterial({
-        uniforms: { ...w.light.uniforms, label: { value: tex } },
+        uniforms: { ...w.light.uniforms, ...climate, label: { value: tex } },
         transparent: true,
         depthWrite: false,
         vertexShader: `varying vec2 st;varying vec3 p,n;void main(){p=position;n=normal;st=uv;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
         fragmentShader:
           lightGLSL +
+          climateGLSL +
           `uniform sampler2D label;varying vec2 st;varying vec3 p,n;
-      void main(){vec4 c=texture2D(label,st);gl_FragColor=vec4(c.rgb*(irradiance(p,n)+sunlight*visibility(p,n)*max(0.,dot(n,sun))),c.a*.91);}`,
+      void main(){vec4 c=texture2D(label,st);gl_FragColor=vec4(c.rgb*(irradiance(p,n)*skylight+sunlight*visibility(p,n)*max(0.,dot(n,sun))),c.a*.91*exp(-mistDensity*.065*distance(p,cameraPosition)));}`,
       }),
       false,
     ),

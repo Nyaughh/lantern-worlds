@@ -1,3 +1,4 @@
+import { climate, climateGLSL } from './climate.js'
 import { ShaderMaterial } from 'three'
 import type { Grid, Vec3, BakeBox } from '@nyaughh/lantern/bake'
 
@@ -97,16 +98,22 @@ export function proxies() {
 
 export function landmarkMaterial() {
   return new ShaderMaterial({
+    uniforms: { ...climate },
     vertexColors: true,
-    vertexShader: `
+    vertexShader:
+      climateGLSL +
+      `
       varying vec3 vColor;
       void main(){
         vec3 p = (modelMatrix*vec4(position,1.)).xyz;
         vec3 n = normalize(mat3(modelMatrix)*normal);
         vec3 lit = vec3(.45,.55,.66)*(.75+.35*n.y)
           + vec3(2.2,1.42,.82)*max(0.,dot(n,normalize(vec3(.48,.33,-1.))));
-        float haze = clamp(1.-exp(-.006*distance(p,cameraPosition)-max(0.,3.-p.y)*.19),0.,1.);
-        vColor = mix(color*lit, mix(vec3(.26,.36,.42),vec3(.28,.365,.46)+pow(max(dot(normalize(p-cameraPosition),normalize(vec3(.48,.33,-1.))),0.),6.)*vec3(.84,.54,.26),smoothstep(2.,19.,3.-p.y)), haze);
+        float veil = clamp(1.-exp(-.006*distance(p,cameraPosition)-max(0.,3.-p.y)*.19),0.,1.);
+        vColor = mix(color*lit, mix(vec3(.26,.36,.42),vec3(.28,.365,.46)+pow(max(dot(normalize(p-cameraPosition),normalize(vec3(.48,.33,-1.))),0.),6.)*vec3(.84,.54,.26),smoothstep(2.,19.,3.-p.y)), veil);
+        vColor*=skylight;
+        if(color.r>0.68 && color.g<color.r*.33) vColor+=color*lamplight*1.33;
+        vColor=haze(vColor,distance(p,cameraPosition));
         gl_Position = projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader: 'varying vec3 vColor; void main(){ gl_FragColor = vec4(vColor,1.); }',

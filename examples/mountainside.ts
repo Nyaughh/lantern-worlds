@@ -1,3 +1,4 @@
+import { climate, climateGLSL } from './climate.js'
 import * as T from 'three'
 import { Batch, seeded, type World } from '@nyaughh/lantern'
 import { ground } from './layout.js'
@@ -163,7 +164,7 @@ const cedarFragment = `
     float fog=1.-exp(-.012*d-.114*max(0.,-P.y+(cloud-.51)*9.));
     float light=.42+.54*leaf.g+.49*noise.g+pow(ct,12.)*1.44;
     vec3 base=tint*leaf.rgb*light*mix(.42,1.31,uv0.y);
-    gl_FragColor=vec4(mix(base,mist,fog*fog*(2.-fog)),1.);
+    gl_FragColor=vec4(haze(mix(base,mist,fog*fog*(2.-fog))*skylight,d),1.);
   }`
 
 function woodland(w: World, map: T.Texture) {
@@ -274,6 +275,7 @@ function woodland(w: World, map: T.Texture) {
     new T.ShaderMaterial({
       vertexColors: true,
       uniforms: {
+        ...climate,
         cedar: { value: atlas },
         field: { value: map },
         seconds: w.time,
@@ -281,7 +283,7 @@ function woodland(w: World, map: T.Texture) {
       },
       side: T.DoubleSide,
       vertexShader: cedarVertex,
-      fragmentShader: cedarFragment,
+      fragmentShader: climateGLSL + cedarFragment,
     }),
     false,
   )
@@ -304,7 +306,7 @@ function valleyMist(w: World, map: T.Texture) {
       transparent: true,
       depthWrite: false,
       side: T.BackSide,
-      uniforms: { sun: w.light.uniforms.sun, field: { value: map }, seconds: w.time },
+      uniforms: { ...climate, sun: w.light.uniforms.sun, field: { value: map }, seconds: w.time },
       vertexShader: `
       varying vec3 P;
       varying float height;
@@ -313,7 +315,9 @@ function valleyMist(w: World, map: T.Texture) {
         height=uv.y;
         gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
       }`,
-      fragmentShader: `
+      fragmentShader:
+        climateGLSL +
+        `
       uniform vec3 sun;
       uniform float seconds;
       uniform sampler2D field;
@@ -331,7 +335,7 @@ function valleyMist(w: World, map: T.Texture) {
         float density=smoothstep(.27,.78,billow)*band*band*(.29+.16*outer);
         float toward=max(0.,dot(normalize(P-cameraPosition),sun));
         vec3 light=vec3(.325,.411,.493)+vec3(1.,.69,.37)*pow(toward,6.);
-        gl_FragColor=vec4(light,density);
+        gl_FragColor=vec4(light*skylight,density);
       }`,
     }),
     false,

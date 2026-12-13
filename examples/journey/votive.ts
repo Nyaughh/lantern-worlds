@@ -1,3 +1,4 @@
+import { climate, climateGLSL } from '../climate.js'
 import * as T from 'three'
 import { createHands } from './hands.js'
 import { Batch, seeded, lightGLSL, type World } from '@nyaughh/lantern'
@@ -8,6 +9,7 @@ function finish(w: World, metal = false) {
   return new T.ShaderMaterial({
     uniforms: {
       ...w.light.uniforms,
+      ...climate,
       torchPower: { value: 0 },
       held: { value: 0 },
       minted: { value: false },
@@ -27,6 +29,7 @@ function finish(w: World, metal = false) {
       }`,
     fragmentShader:
       lightGLSL +
+      climateGLSL +
       `
       varying vec3 P,N,C,local;
       varying vec2 st;
@@ -73,7 +76,8 @@ function finish(w: World, metal = false) {
           c+=(C+.03)*1.26*hot*max(dot(n,v),0.);
         }
         float d=length(cameraPosition-P);
-        gl_FragColor=vec4(mix(c,vec3(.28,.365,.46),min(.4,d*d*.00013)),1.);
+        c*=mix(skylight,vec3(1.,.66,.4),lamplight*.53);
+        gl_FragColor=vec4(haze(mix(c,vec3(.28,.365,.46)*skylight,min(.4,d*d*.00013)),d),1.);
       }`,
   })
 }

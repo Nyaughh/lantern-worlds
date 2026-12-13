@@ -1,3 +1,4 @@
+import { climate, climateGLSL } from './climate.js'
 import * as T from 'three'
 import { Batch, seeded, type World } from '@nyaughh/lantern'
 import { foliage } from './surfaces.js'
@@ -462,7 +463,7 @@ function drift(w: World, leaf: T.Texture) {
     new T.ShaderMaterial({
       vertexColors: true,
       side: T.DoubleSide,
-      uniforms: { time: w.time, leaf: { value: leaf } },
+      uniforms: { ...climate, time: w.time, leaf: { value: leaf } },
       vertexShader: `
       varying vec3 c;
       varying vec2 st;
@@ -482,8 +483,10 @@ function drift(w: World, leaf: T.Texture) {
         st=uv;
         gl_Position=projectionMatrix*viewMatrix*vec4(v,1.);
       }`,
-      fragmentShader: `varying vec3 c; varying vec2 st; uniform sampler2D leaf;
-      void main(){vec4 f=texture2D(leaf,st); if(f.a<.44) discard; gl_FragColor=vec4(f.rgb*c,1.);}`,
+      fragmentShader:
+        climateGLSL +
+        `varying vec3 c; varying vec2 st; uniform sampler2D leaf;
+      void main(){vec4 f=texture2D(leaf,st); if(f.a<.44) discard; gl_FragColor=vec4(f.rgb*c*skylight,1.);}`,
     }),
     false,
   )
@@ -499,7 +502,7 @@ function drift(w: World, leaf: T.Texture) {
         transparent: true,
         depthWrite: false,
         blending: T.AdditiveBlending,
-        uniforms: { time: w.time },
+        uniforms: { ...climate, time: w.time },
         vertexShader: `uniform float time; varying float a;
       void main(){vec3 p=position;
         p.x+=sin(time*.34+p.z)*1.27;p.y+=.35*cos(p.x+time*.7);
@@ -507,8 +510,10 @@ function drift(w: World, leaf: T.Texture) {
         a=.02+.26*pow(max(0.,sin(p.z*2.+p.y+time*1.23)),4.);
         gl_PointSize=clamp(19./(-v.z),1.,5.);
         gl_Position=projectionMatrix*v;}`,
-        fragmentShader: `varying float a;
-      void main(){gl_FragColor=vec4(1.,.74,.35,a*(1.-smoothstep(.15,.5,length(gl_PointCoord-.5))));}`,
+        fragmentShader:
+          climateGLSL +
+          `varying float a;
+      void main(){gl_FragColor=vec4(1.,.74,.35,(1.-rainfall)*a*(1.-smoothstep(.15,.5,length(gl_PointCoord-.5))));}`,
       }),
     ),
   )

@@ -1,3 +1,4 @@
+import { climateGLSL } from '../climate.js'
 import * as T from 'three'
 import { type World, type Planar, lightGLSL, planarGLSL, seeded } from '@nyaughh/lantern'
 import { airGLSL, type Finishes } from './material.js'
@@ -37,7 +38,7 @@ export function waterfront(w: World, mirror: Planar, f: Finishes, detail: T.Text
         vec3 v=normalize(dir);
         vec3 c=sky(v);
         float horizon=1.-smoothstep(0.,.11,abs(v.y));
-        c=mix(c,vec3(.57,.68,.8),horizon*.24);
+        c=mix(c,vec3(.57,.68,.8)*skylight,horizon*.24);
         gl_FragColor=vec4(c,1.);
       }`,
     }),
@@ -95,10 +96,11 @@ export function waterfront(w: World, mirror: Planar, f: Finishes, detail: T.Text
         vec3 norm=normalize(vec3(r.x,1.,r.y));
         float nv=max(0.,dot(norm,v));
         float fresnel=.074+.9*pow(1.-nv,3.6);
-        vec3 ref=reflection(P,r*.56,vec3(.23,.37,.4));
+        vec3 ref=reflection(P,r*.56,vec3(.23,.37,.4)*skylight);
         float vis=visibility(P,vec3(0.,1.,0.));
         float deep=smoothstep(.15,2.15,min(4.15-abs(P.x),7.4-abs(P.z)));
         vec3 sea=mix(vec3(.023,.089,.086),vec3(.008,.052,.065),deep)*(.43+.81*vis);
+        sea*=skylight+vec3(.02,.32,.34)*lamplight;
         vec3 c=mix(sea,ref,fresnel);
         float glint=pow(max(dot(reflect(-v,norm),sun),0.),480.);
         c+=vis*sunlight*glint*2.+vec3(foam);
@@ -126,13 +128,14 @@ export function waterfront(w: World, mirror: Planar, f: Finishes, detail: T.Text
       blending: T.AdditiveBlending,
       vertexShader:
         lightGLSL +
+        climateGLSL +
         `
       uniform float seconds;
       varying float opacity;
       void main(){
         vec3 p=position+vec3(.35*sin(position.z+.22*seconds),.21*cos(seconds*.32+position.x),.17*sin(seconds*.4+position.y));
         vec4 v=viewMatrix*vec4(p,1.);
-        opacity=.24*visibility(p,vec3(0.,1.,0.))*(.5+.5*sin(p.x+seconds))*(1.-smoothstep(5.,13.,-v.z));
+        opacity=(1.-cloudCover)*(1.-night)*.24*visibility(p,vec3(0.,1.,0.))*(.5+.5*sin(p.x+seconds))*(1.-smoothstep(5.,13.,-v.z));
         gl_PointSize=clamp(9./(-v.z),.7,3.);
         gl_Position=projectionMatrix*v;
       }`,
