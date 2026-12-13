@@ -10,7 +10,7 @@
     "check": "tsc --noEmit",
     "test": "tsx --test test/*.test.ts",
     "build": "npm run build:online",
-    "build:online": "npm run check && vite build && node scripts/notices.mjs",
+    "build:online": "npm run check && vite build && node scripts/notices.mjs && node scripts/social.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "offline": "node scripts/offline.mjs",
     "bake": "tsx examples/tide/bake.ts",
