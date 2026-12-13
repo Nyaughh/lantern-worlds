@@ -1,0 +1,24 @@
+# Lantern Worlds
+
+[Play at 3d.lh3k.dev](https://3d.lh3k.dev). Follow the stone path to the prayer hall at Akane Shrine. Press **E** at the offering box, or tap the prompt. Use **M** to travel to Low Water, where the viewer on the sea deck faces the lighthouse.
+
+## Development
+
+Use Node.js 22.12 or newer and npm. Run `npm install` and `npm run dev` to start the local server. The game uses WebGL 2. Navigation works with WASD and the mouse, or by dragging on the left and right sides of a touchscreen.
+
+| Command | Purpose |
+| --- | --- |
+| `npm test` | Check travel positions, lighting data, water depth and shore visibility |
+| `npm run build` | Type-check and build the playable site and notices into `site/` |
+| `npm run preview` | Serve the production build locally |
+| `npm run smoke`, `npm run test:pass`, `npm run test:offering` | Exercise both maps and the offering in installed Chrome with the dev server running |
+| `npm run bench` | Measure a 1080p walk in Chrome. Set `BENCH_URL` to the server URL with `?map=hall` to measure Low Water |
+| `npm run bake`, `npm run bake:pass` | Refresh Low Water and Akane Shrine lighting after changes to geometry or lighting |
+
+Vercel runs `npm run build:online` and serves only `site/`. A separate local `npm run offline` writes `offline/lantern.html` for testing without a server.
+
+## Source and rights
+
+The two maps and journey interface were separated from the original Lantern examples. The engine comes from the npm package `@nyaughh/lantern`, pinned to version `0.4.2`. The game imports the runtime from that package and the offline lighting tools from its `/bake` entry.
+
+Copyright 2026 Nyaughh. All rights reserved for original game content. See [LICENSE](LICENSE) and the [asset credits](docs/credits.md). The build includes third-party license texts in `NOTICE.txt`.

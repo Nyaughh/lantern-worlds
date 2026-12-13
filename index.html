@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#151413">
+  <meta name="description" content="Walk from the tidal hall of Low Water to the mountain shrine at Akane Shrine. Two worlds in Lantern.">
+  <link rel="icon" href="data:,">
+  <title>Akane Shrine</title>
+
+  <link rel="stylesheet" href="./examples/journey/style.css">
+</head>
+<body class="loading" data-region="pass">
+<svg id="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="m2.5 5 6.4-2.3 6.2 2.6 6.4-2.4v16l-6.4 2.3-6.2-2.6L2.5 21ZM8.9 2.7v15.9m6.2-13.3v15.9"/></symbol>
+  <symbol id="i-tune" viewBox="0 0 24 24"><path d="M2 6h11m4 0h5M2 12h4m4 0h12M2 18h10m4 0h6"/><circle cx="15" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="14" cy="18" r="2"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 40 20"><path d="M1 10h37M28 1l10 9-10 9"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m10 4-8 8 8 8m-8-8h20"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Zm13-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+  <symbol id="i-silent" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Zm13 0 6 6m0-6-6 6"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14m8-14v14"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 48 48"><path d="M23.8 1.5 46 24 24 46 2 24Z"/><path d="m24 13 11 11-11 11-11-11Z" fill="currentColor" stroke="none"/></symbol>
+</svg>
+<div id="viewport"><canvas id="extended" aria-hidden="true" hidden></canvas></div>
+<header id="title">
+  <div class="title-stack">
+
+    <div class="logotype"><h1 class="print map-name">Akane Shrine</h1></div>
+    <nav aria-label="Title menu">
+      <button id="enter" class="brush" disabled><span>Loading</span><svg class="arrow"><use href="#i-arrow"/></svg></button>
+      <button id="map-title"><svg><use href="#i-map"/></svg>Fast travel</button>
+      <button id="settings-title"><svg><use href="#i-tune"/></svg>Settings</button>
+    </nav>
+  </div>
+</header>
+<div id="sight" hidden></div>
+<div id="tips" role="status"></div>
+<button id="action" aria-keyshortcuts="E" hidden>
+  <span class="action-seal" aria-hidden="true">
+    <svg viewBox="0 0 48 48">
+      <path fill="currentColor" d="M6 7 34 5l-5 .9L42 5l1 14-.5-4L44 40l-7 1H26l2 .7L6 43 4 17l1 4Z"/>
+      <path stroke="#fbdfb6" stroke-width="1.2" d="M13 9 39 7.9l1.6 29.9L9 40 7.3 10.1l8-.6"/>
+      <path stroke="currentColor" stroke-width="1.3" d="m6 5 14-1m14 39 8-.7M3 24l.8 12M44 9l.5 9"/>
+    </svg>
+    <kbd id="action-key">E</kbd>
+  </span>
+  <span id="action-label"></span>
+</button>
+<div id="hud">
+  <button id="pause" aria-label="Pause" title="Pause"><svg><use href="#i-pause"/></svg></button>
+  <button id="map-hud" aria-label="Open map" title="Fast travel"><svg><use href="#i-map"/></svg></button>
+  <button id="jump">Jump</button><button id="torch">Light</button>
+</div>
+<output id="stats" hidden></output>
+<dialog id="menu" aria-labelledby="heading" data-screen="pause">
+  <div class="veil" aria-hidden="true"><canvas id="wash"></canvas><canvas id="bristles"></canvas></div>
+  <div class="film"></div>
+  <div id="panel">
+
+    <h2 class="print" id="heading">Akane Shrine</h2>
+    <nav id="list" aria-label="Pause menu" class="screen">
+      <button id="resume">Resume</button>
+      <button id="map-pause">Fast travel</button>
+      <button id="settings-pause">Settings</button>
+      <button id="controls-pause">Controls</button>
+      <button id="reset">Restart map</button>
+      <button id="home">Return to title</button>
+    </nav>
+    <section class="screen" id="settings" aria-label="Settings">
+      <div class="tabs"><button id="display-tab" aria-pressed="true">Display</button><button id="play-tab" aria-pressed="false">Gameplay</button></div>
+      <div id="display-options">
+        <label>Quality <select id="quality"><option value="auto">Adaptive</option><option value="high">High</option><option value="balanced">Balanced</option><option value="low">Performance</option></select></label>
+        <label>Exposure <input id="exposure" type="range" min="-2" max="2" step=".1" value="0"><output id="ev">0 EV</output></label>
+        <label id="mirror-row">Planar reflections <input id="reflection" type="checkbox" checked></label>
+        <label>Sun shafts <input id="shafts" type="checkbox" checked></label>
+        <label>Temporal anti-aliasing <input id="taa" type="checkbox" checked></label>
+        <label>HDR output <span id="hdrLabel"></span><input id="hdr" type="checkbox"></label>
+        <label>Performance readout <input id="perf" type="checkbox"></label>
+      </div>
+      <div id="play-options" hidden>
+        <label>Sound <input id="volume" type="range" min="0" max="100" value="80"><output id="vol">80%</output></label>
+        <label>Look sensitivity <input id="sensitivity" min="30" max="180" step="5" type="range" value="100"><output id="sensitivity-value">100%</output></label>
+        <label>Camera movement <input id="motion" type="checkbox" checked></label>
+        <label>Menu animations <input id="animate" type="checkbox" checked></label>
+      </div>
+    </section>
+    <section class="screen" id="bindings" aria-label="Controls"></section>
+  </div>
+  <section id="atlas" aria-label="Fast travel">
+    <div class="scroll">
+      <div class="illustration"></div>
+      <div class="region-label" id="coast-label"><h3>Low Water</h3></div>
+      <div class="region-label" id="pass-label"><h3>Akane Shrine</h3></div>
+      <div id="pins"></div>
+    </div>
+    <div class="switch"><button data-side="coast">Low Water</button><button data-side="pass">Akane Shrine</button></div>
+    <div class="travel-detail"><span id="point-name" hidden></span><button class="brush" id="go" aria-describedby="point-name">Travel<svg class="arrow"><use href="#i-arrow"/></svg></button></div>
+  </section>
+  <div class="utilities">
+    <button id="mute" aria-label="Mute audio" title="Mute audio"><svg><use href="#i-sound"/></svg></button>
+    <button id="full" aria-label="Full screen" title="Full screen"><svg><use href="#i-full"/></svg></button>
+  </div>
+  <div class="footer">
+    <span id="keyhint"><kbd>↑</kbd><kbd>↓</kbd> Navigate　 <kbd>Enter</kbd> Select</span>
+    <button id="back"><kbd>Esc</kbd><svg><use href="#i-back"/></svg><span>Resume</span></button>
+  </div>
+</dialog>
+<div id="shutter" hidden role="status"><span></span></div>
+<div id="arrival" hidden><strong class="print"></strong></div>
+<script type="module" src="./examples/journey/main.ts"></script>
+</body>
+</html>

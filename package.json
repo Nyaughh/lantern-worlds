@@ -1,0 +1,47 @@
+{
+  "name": "lantern-worlds",
+  "version": "0.4.2",
+  "private": true,
+  "type": "module",
+  "license": "UNLICENSED",
+  "description": "Walk through Akane Shrine and Low Water in a first-person WebGL game powered by Lantern.",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "check": "tsc --noEmit",
+    "test": "tsx --test test/*.test.ts",
+    "build": "npm run build:online",
+    "build:online": "npm run check && vite build && node scripts/notices.mjs",
+    "preview": "vite preview --host 127.0.0.1",
+    "offline": "node scripts/offline.mjs",
+    "bake": "tsx examples/tide/bake.ts",
+    "bake:pass": "tsx examples/bake.ts",
+    "bake:cedars": "node scripts/cedars.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "bench": "node scripts/benchmark.mjs",
+    "test:visibility": "node scripts/visibility.mjs",
+    "test:pause": "node scripts/pause.mjs",
+    "test:pass": "node scripts/trail.mjs",
+    "test:menu-sound": "node scripts/menu-sound.mjs",
+    "test:shrine-sound": "node scripts/shrine-sound.mjs",
+    "test:offering": "node scripts/offering.mjs",
+    "test:culling": "node scripts/perf.mjs",
+    "format": "prettier --write examples test scripts vite.config.ts --ignore-unknown"
+  },
+  "dependencies": {
+    "@nyaughh/lantern": "0.4.2",
+    "three": "^0.184.0"
+  },
+  "devDependencies": {
+    "@fontsource/anton": "^5.3.1",
+    "@fontsource/manrope": "^5.3.2",
+    "@fontsource/oswald": "^5.3.1",
+    "@types/node": "^24.0.0",
+    "@types/three": "^0.184.0",
+    "@webgpu/types": "^0.1.74",
+    "playwright": "^1.66.0",
+    "prettier": "^3.10.2",
+    "tsx": "^4.21.0",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.0"
+  }
+}

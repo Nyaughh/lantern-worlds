@@ -1,0 +1,8 @@
+node_modules/
+site/
+offline/
+.vercel/
+.env*
+*.tgz
+*.log
+.DS_Store
