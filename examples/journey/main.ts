@@ -8,7 +8,8 @@ import {
   type Quality,
 } from '@nyaughh/lantern'
 import { advance, climate, lighting, phases, readConditions, skies } from '../climate.js'
-import { precipitation, RainSound, shelter } from './rain.js'
+import { precipitation, shelter } from './rain.js'
+import { FieldSound } from './field-sound.js'
 import { ink } from './ink.js'
 import { Atlas, regions, sites, type Region, type Landmark } from './atlas.js'
 import type { station } from '../tide/place.js'
@@ -34,7 +35,7 @@ const display = matchMedia('(dynamic-range: high)')
 const query = new URLSearchParams(location.search)
 const bench = query.has('bench')
 const conditions = readConditions(query)
-const rainSound = new RainSound()
+const fieldSound = new FieldSound()
 
 // Observe unloaded animation frames in parallel with fetching the first map.
 // A solid 60 FPS on a 60 Hz panel should keep full resolution. A 120+ Hz
@@ -131,6 +132,9 @@ function identity() {
   const region = current(),
     meta = regions[region]
   body.dataset.region = region
+  button('torch').hidden = region !== 'coast'
+  button('torch').setAttribute('aria-pressed', String(get().lamp.value > 0))
+  bindings()
   document.title = meta.name
   find('title').querySelector('.map-name')!.textContent = meta.name
   find('mirror-row').hidden = region === 'pass'
@@ -230,7 +234,7 @@ function install(game: Scene, region: Region) {
     if (playing) {
       advance(conditions, dt)
       if (conditions.weather === 'rain')
-        rainSound.mix(opts.volume, shelter(coast, w.player.position.x, w.player.position.z))
+        fieldSound.mix(opts.volume, shelter(coast, w.player.position.x, w.player.position.z))
     }
     if (scope && region === 'coast') {
       w.camera.position.set(0.078, 1.79, -19.46)
@@ -333,7 +337,7 @@ function play(deferLock = false, returning = false) {
   classes.add('play')
   if (!returning) effect.set(false, !opts.animate)
   if (first && !transitioning) hint(pauseHint)
-  if (conditions.weather === 'rain' && opts.volume) rainSound.start()
+  if (conditions.weather === 'rain' && opts.volume) fieldSound.startRain()
   audioStarted = true
   audio.unlock().catch(() => hint('Sound unavailable on this device'))
   // Keep audio device setup off the first playable frame. A menu action
@@ -359,7 +363,7 @@ function pause(next: Panel = 'pause', silent = false) {
   if (transitioning) pauseRequested = true
   if (!playing || !director.active) return
   playing = false
-  rainSound.stop()
+  fieldSound.stop()
   offering()?.cancel()
   if (scope) useScope(false)
   get().prefs.crouching = false
@@ -568,8 +572,8 @@ async function changeHDR(checked: boolean) {
 function adjustVolume(v: number) {
   if (opts.volume > 0 && v === 0) previousVolume = opts.volume
   opts.volume = v
-  if (playing && v && conditions.weather === 'rain') rainSound.start()
-  if (!v) rainSound.stop()
+  if (playing && v && conditions.weather === 'rain') fieldSound.startRain()
+  if (!v) fieldSound.stop()
   audio.volume = v
   menuSound.volume = v
   input('volume').value = String(Math.round(v * 100))
@@ -699,8 +703,8 @@ function bindings() {
     ? [
         ['Walk', 'Drag left side'],
         ['Look', 'Swipe right side'],
-        ['Jump', 'Jump'],
-        ['Flashlight', 'Light'],
+        ['Jump', 'i-jump'],
+        ['Torch', 'i-torch'],
         ['Interact', 'Tap'],
         ['Fast travel', 'Map icon'],
         ['Pause', 'Pause icon'],
@@ -711,22 +715,43 @@ function bindings() {
         ['Run', 'Shift'],
         ['Jump', 'Space'],
         ['Lower view', 'C'],
-        ['Flashlight', 'F'],
+        ['Torch', 'F'],
         ['Interact', 'E'],
         ['Time and weather', 'T'],
         ['Fast travel', 'M'],
         ['Pause', 'Esc'],
       ]
   find('bindings').innerHTML = rows
+    .filter(([label]) => label !== 'Torch' || current() === 'coast')
     .map(
       ([label, key]) =>
         '<div class="binding">' +
         label +
         '<span>' +
-        (key === 'W A S D' ? key.split(' ') : [key]).map((k) => '<kbd>' + k + '</kbd>').join('') +
+        (key.startsWith('i-')
+          ? '<svg aria-hidden="true"><use href="#' + key + '"/></svg>'
+          : (key === 'W A S D' ? key.split(' ') : [key]).map((k) => '<kbd>' + k + '</kbd>').join('')) +
         '</span></div>',
     )
     .join('')
+}
+// A second touch doesn't reliably synthesize a click while the first finger
+// owns the movement stick. Each button handles its own pointer immediately.
+function hudAction(id: string, activate: () => void) {
+  const control = button(id)
+  control.onpointerdown = (e) => {
+    if (e.button !== 0 || !playing || control.hidden) return
+    e.preventDefault()
+    control.setPointerCapture(e.pointerId)
+    control.classList.add('held')
+    activate()
+  }
+  control.onlostpointercapture = () => control.classList.remove('held')
+  control.oncontextmenu = (e) => e.preventDefault()
+  // Keyboard and assistive technology can activate without a pointer.
+  control.onclick = (e) => {
+    if (e.detail === 0 && playing && !control.hidden) activate()
+  }
 }
 function controls() {
   enter.onclick = () => play()
@@ -735,11 +760,15 @@ function controls() {
     if (scope) useScope(false)
     else get().w.focus?.use()
   }
-  button('jump').onclick = () => get().w.controls.requestJump()
+  hudAction('jump', () => get().w.controls.requestJump())
   const torch = () => {
-    get().lamp.value = 1 - get().lamp.value
+    if (current() !== 'coast') return
+    const { lamp } = get()
+    lamp.value = 1 - lamp.value
+    button('torch').setAttribute('aria-pressed', String(!!lamp.value))
+    fieldSound.switchTorch(!!lamp.value, opts.volume)
   }
-  button('torch').onclick = torch
+  hudAction('torch', torch)
   button('map-title').onclick = () => titlePanel('atlas')
   button('settings-title').onclick = () => titlePanel('settings')
   button('map-pause').onclick = () => present('atlas')
@@ -894,7 +923,7 @@ function controls() {
       effect.dispose()
       director.dispose()
       menuSound.dispose()
-      rainSound.dispose()
+      fieldSound.dispose()
       audio.dispose()
     }
   })
@@ -905,7 +934,6 @@ async function boot() {
   if (touch) classes.add('touch')
   if (!opts.animate) classes.add('no-motion')
   settings()
-  bindings()
   controls()
   const id = query.get('map')
   const origin = sites.find((p) => p.id === id) ?? sites[id === 'coast' ? 0 : 2]

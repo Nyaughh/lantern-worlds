@@ -24,6 +24,7 @@
     "test:menu-sound": "node scripts/menu-sound.mjs",
     "test:shrine-sound": "node scripts/shrine-sound.mjs",
     "test:offering": "node scripts/offering.mjs",
+    "test:touch": "node scripts/touch.mjs",
     "test:weather": "node scripts/weather.mjs",
     "test:pool": "node scripts/pool.mjs",
     "test:culling": "node scripts/perf.mjs",

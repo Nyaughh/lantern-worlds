@@ -272,26 +272,55 @@ body:not(.loading) .title-stack {
   top: 3vh;
   left: 4vw;
 }
-#touch {
-  display: none;
-}
 #hud #jump,
 #hud #torch {
-  bottom: 5vh;
-  min-width: 57px;
-  height: 57px;
-  font: 500 14px var(--caps);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  background: #1118;
-  border: 1px solid #fffc;
+  --edge: max(5vw, env(safe-area-inset-right, 0px) + 12px);
+  bottom: max(6svh, env(safe-area-inset-bottom, 0px) + 14px);
+  width: 62px;
+  height: 62px;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  background: radial-gradient(circle at 42% 33%, #201f1ab3, #0b0a08a8);
+  border: 1.5px solid #fff4d9ad;
   border-radius: 50%;
+  transition:
+    background-color 120ms,
+    color 120ms,
+    transform 100ms;
 }
-#jump {
-  right: 5vw;
+#hud #jump {
+  right: var(--edge);
 }
-#torch {
-  right: calc(5vw + 70px);
+#hud #torch {
+  right: calc(var(--edge) + 76px);
+  width: 54px;
+  height: 54px;
+}
+#hud #jump svg {
+  width: 34px;
+  height: 34px;
+}
+#hud #torch svg {
+  width: 28px;
+  height: 28px;
+}
+#hud #torch[aria-pressed='true'] {
+  color: #39250e;
+  background: #ffdfa2;
+  border-color: #fff4db;
+  box-shadow: 0 0 16px #ffbd6b50;
+}
+#hud button.held {
+  transform: scale(0.91);
+  background-color: #ad321c;
+}
+#hud button svg {
+  pointer-events: none;
+}
+#bindings svg {
+  width: 25px;
+  height: 25px;
+  vertical-align: middle;
 }
 body:not(.play) #stats {
   display: none;
